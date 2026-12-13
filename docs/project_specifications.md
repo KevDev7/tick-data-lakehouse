@@ -1,6 +1,6 @@
 # Tick Data Lakehouse project specifications
 
-**Agreed baseline · December 13, 2026 · Design stage**
+**Agreed baseline · December 13, 2026 · Phase 1 design accepted**
 
 This document governs the previous-session U.S. equities dashboard and both pipeline implementations. Where earlier planning notes, the README or exploratory examples differ, use this specification. The [November 30 report](nov30-exploration.md) and [profiling notebook](../notebooks/explore_nov30.ipynb) provide evidence for the design. They do not establish pipeline performance or acceptance.
 
@@ -15,7 +15,7 @@ This document governs the previous-session U.S. equities dashboard and both pipe
 | Development order and acceptance criteria | [7. Development and acceptance](#7-development-and-acceptance) |
 | Evidence and documentation | [8. References](#8-references) |
 
-Sections 1–4 state the agreed requirements unless explicitly marked provisional or proposed. Resolve each open decision using evidence at the indicated phase, then update its governing rule or schema here. **The next phase is pre-Bronze validation.** No phase is marked complete by this document.
+Sections 1–4 state the agreed requirements unless explicitly marked provisional or proposed. Resolve each open decision using evidence at the indicated phase, then update its governing rule or schema here. **[Phase 1 pre-Bronze validation](phase_1_pre_bronze_validation.md) passed at the design level.** Phase 2 begins with small Auto Loader tests. Full ingestion and replay remain unverified.
 
 ## 1. Requirements
 
@@ -128,11 +128,24 @@ A trade may contribute to activity while being ineligible for comparison. Explai
 
 ### 3.1 Bronze ingestion and lineage
 
-1. Select the date and confirm both expected objects. Derive `trading_date` from the source filename and verify it against the requested date and path.
-2. Read gzip CSV directly with headers, explicit string fields and quote-aware parsing. Preserve field order, original text, empty-field semantics, all source rows and all sessions. Apply no business filtering or event deduplication.
-3. Capture path, source revision, ingestion run, date and ingestion time. Retain `_rescued_data` for unexpected fields and schema mismatches. Separately account for malformed CSV, schema drift, later cast failures and business exclusions. String ingestion alone cannot validate numeric contents.
-4. Track ingested files so an unchanged replay does not duplicate rows. Distinguish an identical replay from a new revision at the same path. Checkpoint state alone cannot establish revision identity. Design that distinction before ingestion and test full replacement handling before orchestration.
-5. Establish source counts from independent baselines or trustworthy control totals where available. Capture ingestion counts without routinely decompressing each input a second time just to count it.
+#### Source selection and replay
+
+- Confirm both exact keys in Section 1 before ingestion. Derive `trading_date` from the filename and verify the requested date, feed and directory. Restrict discovery to the approved files before reading rows.
+- Use two triggered serverless SDP Auto Loader append flows for November 30, one per feed. Give each flow a stable name and independent SDP-managed checkpoint. Include existing files, set `cloudFiles.allowOverwrites=false` and leave source cleanup disabled.
+- Keep those flows and checkpoints intact. In Phase 9 introduce December 1, 2, 3 and 4 one date at a time using nonoverlapping append flows targeting the same two tables. Expose only the newly approved pair in addition to previously admitted files. Verify each date before admitting the next.
+- An unchanged replay must add zero rows. Detect a same-path replacement separately from checkpoint tracking and hold it for controlled reprocessing. Test replacement handling before orchestration.
+
+#### CSV parsing and acceptance
+
+- Read gzip CSV directly with headers, comma delimiter, double-quote handling, `multiLine=false`, explicit `STRING` columns in source order and inference disabled. Preserve all sessions, rows, duplicates and parsed field text. Apply no business filters. Normalize both quoted and unquoted empty fields to SQL null unless documented source semantics require a distinction. Preserve literal `NULL` as text.
+- Use `PERMISSIVE` with `columnNameOfCorruptRecord=_corrupt_record`, `rescuedDataColumn=_rescued_data` and `cloudFiles.schemaEvolutionMode=rescue`. Retain detected malformed rows and rescued fields for investigation. Verify header mapping on reorder. Missing required columns block acceptance. Validate numeric text in Silver.
+- Spark can silently accept malformed quotes, including an unclosed final field. Empty diagnostic columns alone cannot prove fidelity. Use synthetic tests, independent controls from exploration, ingestion counts and discrepancy investigation. Reconcile both feeds before accepting a date. Add exhaustive structural checks or another full source scan only if concrete evidence warrants it.
+
+#### Source revisions and lineage
+
+Keep S3 versioning disabled for development and treat originals as immutable. Retain a small manifest with one entry per observed object revision. Compute `source_file_version` once per object as SHA-256 of a deterministic serialization of the full path, last-modified timestamp in UTC, content length in bytes, ETag, checksum type and CRC32 checksum. Retain these inputs and the fingerprint together. This identifies observed metadata and cannot restore an overwritten object.
+
+Before ingestion, compare current S3 metadata with the approved manifest. Match Spark's file path, size and modification time to that entry and attach its fingerprint and the Section 4 lineage fields to each row. Recheck all S3 metadata after ingestion. Block acceptance on a mismatch and investigate before retrying. Avoid per-row AWS calls.
 
 ### 3.2 Time, sessions and security coverage
 
@@ -219,7 +232,7 @@ Build both trade-quote Gold tables from `int_trades_with_quotes`. Keep ranges at
 
 Use the following logical table names within each implementation's three schemas. Each heading defines the grain. Gold grain columns form the required unique key. Event identifiers remain candidates until validated. Both implementations must expose equivalent business schemas. Technical run identifiers and timestamps can differ.
 
-Column groups below share the indicated type. **Decimal precision and scale are proposed**, as are numeric code ranges, integral quote sizes, accumulator storage types and the exact source revision representation. Validate them before use. Test intermediate arithmetic, sums, division and rounding for overflow and loss of precision. Use explicit decimal scales, including enough digits for a half-tick midpoint. Preserve precision through aggregation and round only for presentation.
+Column groups below share the indicated type. **Decimal precision and scale are proposed**, as are numeric code ranges, integral quote sizes, and accumulator storage types. Validate them before use. Test intermediate arithmetic, sums, division and rounding for overflow and loss of precision. Use explicit decimal scales, including enough digits for a half-tick midpoint. Preserve precision through aggregation and round only for presentation.
 
 The following changes supersede the preliminary column names. They do not add parallel versions of the same measures.
 
@@ -249,7 +262,7 @@ conditions, indicators, participant_timestamp, sequence_number, sip_timestamp,
 tape, trf_timestamp
 ```
 
-Append to both tables:
+Append seven columns to both tables for **20 trades columns** and **21 quotes columns**.
 
 | Columns | Type | Meaning |
 | --- | --- | --- |
@@ -258,6 +271,7 @@ Append to both tables:
 | `ingestion_run_id` | STRING | Ingestion attempt that produced the row |
 | `ingested_at` | TIMESTAMP | Ingestion time |
 | `_rescued_data` | STRING | Unexpected fields or schema mismatches where present |
+| `_corrupt_record` | STRING | Original malformed CSV row when detected by the parser |
 
 ### Silver — staging
 
@@ -390,7 +404,7 @@ These decisions need evidence. Their timing lets later profiling use accepted Br
 
 | Resolve by | Evidence needed and decision |
 | --- | --- |
-| Phase 1, before ingestion | Verify headers, field mapping, null versus empty text, malformed-row retention and reconciliation. Select a revision identifier available in S3, a run identifier, exact date selection and a checkpoint or manifest strategy that extends to subsequent dates safely. |
+| Phase 2, before full ingestion | Confirm Auto Loader parser and discovery behavior with small fixtures wherever practical. Define the ingestion attempt ID, canonical fingerprint encoding and manifest integration. Verify how both diagnostic fields behave together. |
 | Phase 4, before staging | Measure ranges and decimal scale, test round-trip precision, intermediate products and overflow, confirm integral quote sizes and code types. Investigate the 24,018 nonpositive trade sizes, nulls and zero TRF values. |
 | Phase 4 | Test full-day exact duplicates and identifier uniqueness. Resolve matching of correction families by tape, multiple and unknown codes, indicator combinations, and disposition of unresolved reports. Confirm security scope, auction identification and contribution by metric. |
 | Phase 6, before interval and matching implementation | Measure same-time events, clock differences and available ordering evidence. Decide pre-open carry-in, uncovered opening periods, final interval and halt treatment. Profile interval lengths and quote ages by time and activity, including median, p90, p95 and p99. Compare coverage before considering any age restriction. |
@@ -426,15 +440,19 @@ Develop manually, one layer at a time. Use November 30 only through Phase 8. Eac
 
 ### Phase 1 — Pre-Bronze validation
 
+**Design accepted December 13, 2026.** See the [validation report](phase_1_pre_bronze_validation.md) for evidence and runtime limitations.
+
 Confirm the two input objects, parser behavior, lineage, revision tracking and one-date ingestion design. Identify independent source controls.
 
 **Accept when** both layouts and paths are verified, parser tests cover quoted lists, empty fields, malformed input and schema drift, and the design can identify each revision, isolate November 30 and later add dates without duplicating it.
 
 ### Phase 2 — Bronze implementation
 
-Ingest only the designated pair into the two SDP streaming tables. Capture basic elapsed times per feed and stage from this point onward. Treat these timings as development observations.
+First test the real Auto Loader reader with small isolated fixtures wherever practical. Cover quoted lists, empty fields, literal `NULL`, malformed quotes, missing and extra fields, reordered headers, date isolation and unchanged replay. Record any untested behavior and investigate discrepancies before the full run.
 
-**Accept when** both tables are inspectable, all original fields are strings with populated lineage, unexpected fields and malformed rows can be accounted for, and no other trading date was ingested.
+The project owner creates, configures and executes the production pipeline through the Databricks UI. Obtain explicit approval before expensive runs or repeated full-day processing. Ingest only the designated pair into the two SDP streaming tables. Capture basic elapsed times per feed and stage from this point onward. Treat these timings as development observations.
+
+**Accept when** the 20-column trades and 21-column quotes tables are inspectable, source fields are strings, lineage is populated, both revisions match the manifest before and after ingestion, rescued fields and detected malformed rows are accounted for, and only November 30 was ingested.
 
 ### Phase 3 — Bronze acceptance
 
@@ -487,7 +505,7 @@ Resolve Section 5's Gold decisions and materialize all four Gold tables. Check s
 
 ### Phase 9 — Dashboard and multi-day validation
 
-Connect the three pages to Gold. Introduce December 1–4 incrementally. Test unchanged replays and replacement behavior using controlled revisions without altering original files. Recompute affected dates and dependent comparisons, including the following trading day when necessary.
+Connect the three pages to Gold. Introduce December 1–4 individually in chronological order. Reconcile both feeds for each date and verify earlier dates have no duplicate appends before advancing. Test unchanged replays and replacement behavior using controlled revisions without altering original files. Recompute affected dates and dependent comparisons, including the following trading day when necessary.
 
 **Accept when** all five dates reconcile, incremental results agree with equivalent reprocessing, and reruns neither lose nor multiply rows. A replacement selects one intended revision per feed and updates dependent metrics. Verify November 30's null changes, subsequent calendar comparisons, session boundary cases and the dashboard's displayed date, labels, coverage and refresh timestamp.
 
