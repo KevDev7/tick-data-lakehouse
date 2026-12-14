@@ -15,7 +15,7 @@ This document governs the previous-session U.S. equities dashboard and both pipe
 | Development order and acceptance criteria | [7. Development and acceptance](#7-development-and-acceptance) |
 | Evidence and documentation | [8. References](#8-references) |
 
-Sections 1–4 govern unless marked provisional or proposed. [Phase 1](phase_1_pre_bronze_validation.md), [Phase 2](phase_2_bronze_results.md), [Phase 3](phase_3_bronze_acceptance.md) and [Phase 4](phase_4_silver_staging_profiling.md) are accepted. The [Phase 5 staging checks](phase_5_staging_results.md) passed for November 30. Review the results before Phase 6.
+Sections 1–4 govern unless marked provisional or proposed. [Phase 1](phase_1_pre_bronze_validation.md), [Phase 2](phase_2_bronze_results.md), [Phase 3](phase_3_bronze_acceptance.md) and [Phase 4](phase_4_silver_staging_profiling.md) are accepted. [Phase 5 staging](phase_5_staging_results.md) and [Phase 6 profiling](phase_6_silver_intermediate_profiling.md) are accepted for November 30. Phase 7 requires separate approval for full-day execution.
 
 ## 1. Requirements
 
@@ -114,119 +114,11 @@ Use the calendar's immediately preceding trading date for the same ticker. Never
 
 | Metric | Population and calculation |
 | --- | --- |
-| Eligible, matched and unmatched counts | Start with comparison-eligible trades. Retain every such trade exactly once. |
-| Match and unmatched rates (%) | `100 × respective count / comparison-eligible count`. |
-| Average prevailing spread, USD and bp | Arithmetic mean of each matched trade's prevailing absolute and relative spread. Each matched trade has equal weight. |
-| Average absolute midpoint deviation | Mean of `abs(trade price − midpoint)` in USD per share over matched trades. |
-| Average normalized midpoint deviation | Mean of `10,000 × abs(trade price − midpoint) / midpoint` over matched trades. Normalize each observation before averaging. |
-| Price classification percentages | `100 × class count / matched count` for each of the five classes in [Section 3](#3-processing-rules). |
-| Trade count, volume and average size by spread range | Group matched trades by prevailing relative spread. Sum shares and divide by the bucket's trade count for average size. |
+| Eligible, matched and unmatched counts | Left join comparison candidates to the shared intervals on ticker, trading date and `quote_start_ns ≤ trade_timestamp_ns < quote_end_ns`. Start with a one-second range bin of **1,000,000,000** BIGINT nanoseconds. Verify the physical range strategy and assess expansion before scaling. Binning never changes exact comparisons. See the [ordered-stream alternative](phase_6_silver_intermediate_profiling.md#join-feasibility) for future PySpark experiments.
 
-A trade may contribute to activity while being ineligible for comparison. Explain the difference between these populations. Exclude unmatched trades from quote-dependent statistics. Return `NULL` for percentages or averages with no denominator.
-
-## 3. Processing rules
-
-### 3.1 Bronze ingestion and lineage
-
-#### Source selection and replay
-
-- Confirm both exact keys in Section 1 before ingestion. Derive `trading_date` from the filename and verify the requested date, feed and directory. Restrict discovery to the approved files before reading rows.
-- Use two triggered serverless SDP Auto Loader append flows for November 30, one per feed. Give each flow a stable name and independent SDP-managed checkpoint. Include existing files, set `cloudFiles.allowOverwrites=false` and leave source cleanup disabled.
-- Keep those flows and checkpoints intact. In Phase 9 introduce December 1, 2, 3 and 4 one date at a time using nonoverlapping append flows targeting the same two tables. Expose only the newly approved pair in addition to previously admitted files. Verify each date before admitting the next.
-- An unchanged replay must add zero rows. Detect a same-path replacement separately from checkpoint tracking and hold it for controlled reprocessing. Test replacement handling before orchestration.
-
-#### CSV parsing and acceptance
-
-- Read gzip CSV directly with headers, comma delimiter, double-quote handling, `multiLine=false`, explicit `STRING` columns in source order and inference disabled. Preserve all sessions, rows, duplicates and parsed field text. Apply no business filters. Normalize both quoted and unquoted empty fields to SQL null unless documented source semantics require a distinction. Preserve literal `NULL` as text.
-- Use `PERMISSIVE` with `columnNameOfCorruptRecord=_corrupt_record`, `rescuedDataColumn=_rescued_data` and `cloudFiles.schemaEvolutionMode=rescue`. Retain detected malformed rows and rescued fields for investigation. Verify header mapping on reorder. Missing required columns block acceptance. Validate numeric text in Silver.
-- Spark can silently accept malformed quotes, including an unclosed final field. Empty diagnostic columns alone cannot prove fidelity. Use synthetic tests, independent controls from exploration, ingestion counts and discrepancy investigation. Reconcile both feeds before accepting a date. Add exhaustive structural checks or another full source scan only if concrete evidence warrants it.
-
-#### Source revisions and lineage
-
-Keep S3 versioning disabled for development and treat originals as immutable. Retain a small manifest with one entry per observed object revision. Compute `source_file_version` once per object as SHA-256 of a deterministic serialization of the full path, last-modified timestamp in UTC, content length in bytes, ETag, checksum type and CRC32 checksum. Retain these inputs and the fingerprint together. This identifies observed metadata and cannot restore an overwritten object.
-
-Before ingestion, compare current S3 metadata with the approved manifest. Match Spark's file path, size and modification time to that entry and attach its fingerprint and the Section 4 lineage fields to each row. Recheck all S3 metadata after ingestion. Block acceptance on a mismatch and investigate before retrying. Avoid per-row AWS calls.
-
-### 3.2 Time, sessions and security coverage
-
-- Preserve the original UTC Unix nanoseconds as `BIGINT`. Use SIP nanoseconds for event order, interval boundaries and matching. Derive reporting timestamps and minutes without using a lower-precision display timestamp as the join key.
-- Use `America/New_York` and the trading calendar for daylight saving time, holidays and early closes. The normal reporting window is **[09:30, 16:00)** Eastern. Replace 16:00 with the actual close on shortened days.
-- Keep extended hours in staging. Use SIP report time for regular metrics. Include eligible in-window opening and reopening prints in activity. Account for closing prints separately during reconciliation only. Never backdate closing prints, add auction tables or dashboard metrics, or include auctions in continuous price comparisons.
-- Retain all observed securities. Use the union of symbols from both feeds, including quote-only and trade-only symbols, for daily coverage and the minute grid. No security master filter.
-- Once both feeds are validated, a known interval with no eligible trades has zero count, shares and dollars, and `NULL` VWAP. A known interval with no usable quotes has zero coverage and `NULL` liquidity averages. A missing feed is a publication failure, never evidence of zero activity.
-
-### 3.3 Silver staging
-
-Convert source values explicitly, preserving lineage and flagging failed conversions. Parse comma-separated codes into integer arrays after CSV parsing. Use separately versioned trade conditions, quote conditions, quote indicators and correction mappings. Null codes alone do not disqualify a row. Resolve code combinations and unknowns using the relevant mappings and profiling.
-
-Keep one standardized row per reported event. Check candidate event keys by feed, date and revision before admitting a new input. For a repeated key compare original source fields. Flag and exclude only verified redundant copies from metrics. Preserve conflicting events for investigation. Do not run unconditional full-row deduplication. The accepted November 30 revisions had no exact repeats. Preserve repeated prices and correction history.
-
-Parse numeric codes into separate namespaces. Treat absent lists as neutral. Retain malformed or unknown values in Bronze, flag affected staging rows and exclude them from affected calculations. Apply all relevant reasons. A restrictive condition wins over a permissive modifier. Preserve zero TRF timestamps as zero and interpret them as unavailable clocks.
-
-**Approved candidate keys** within each source revision. Revalidate on each new date. Trade ID alone and trade ticker plus sequence both repeat.
-
-| Entity | Candidate columns |
-| --- | --- |
-| Underlying trade | `trading_date, ticker, exchange, trf_id, id` |
-| Raw trade report | Underlying trade columns plus `sip_timestamp` |
-| Quote event | `trading_date, ticker, sequence_number` |
-
-**Trades**
-
-| Decision | Rule |
-| --- | --- |
-| Basic validity | Require a valid ticker and SIP timestamp, positive price and positive size. Investigate nonpositive sizes and preserve correction evidence before applying economic filters. |
-| Reconciliation | Preserve originals and follow-up messages. Exclude canceled and erroneous transactions, retain the surviving corrected transaction once, and flag unresolved relationships. Reconcile across the source date before limiting analytical populations to the session. |
-| Volume eligibility | Apply session, duplicate, reconciliation and consolidated trade condition rules. Use the same surviving trades for count, volume, dollar volume and VWAP. Preserve fractional shares. |
-| Comparison eligibility | Evaluate suitability for comparison at report time separately. For example, an average-price transaction can add volume without representing a contemporaneous price. Document which conditions qualify. |
-| Dollar value | Multiply the decimal price by the decimal trade size before aggregation. Preserve sufficient precision through multiplication and summation. |
-
-Reconcile by the full economic family key across the source date and revision. Require matching tape and sequence and increasing SIP time for pairs. Code 0 alone is ordinary. Exclude both reports for 8 → 10 (canceled) and 7 → 11 (error). For 1 → 12 retain only code 1 as corrected data at the original report time, subject to activity filters. Exclude corrected families from comparison. The [Massive glossary](https://massive.com/glossary/conditions-indicators) labels the correction mapping NYSE. Application to tapes 2 and 3 is an inference from the observed families. Flag unknown, unmatched, ambiguous or conflicting families as unresolved and exclude them from metrics.
-
-| Observed trade codes | Project rule after validity and reconciliation |
-| --- | --- |
-| 15, 16, 38 | Official price messages. No activity or comparison. |
-| 8, 12, 13 | Separate closing prints (8) and extended reports (12, 13) from standard metrics. |
-| 17, 18 | In-session opening and reopening activity only. |
-| 2, 7, 9, 10, 22, 29, 32, 35, 52, 53 | Activity only. |
-| 14, 37, 41 or absent | Permit activity and comparison when otherwise eligible. |
-
-For comparison require ordinary code 0 and no condition outside 14, 37 and 41. The public Massive Update Volume table marks only 15, 16 and 38 as No among the 21 observed codes. Massive marks conditions 12 (Form T) and 13 (extended hours, sold out of sequence) as eligible for volume updates. Our regular-session dashboard excludes both by project policy, even when the SIP report arrives inside the session. The separate authenticated consolidated-field lookup remains pending. Explicit project exclusions still apply.
-
-**Quotes**
-
-Require a valid ticker and SIP timestamp. Classify price and size state in the order below, then apply session, condition, indicator and duplicate rules. Sizes for these source dates are shares. Do not multiply them by 100.
-
-| Priority | Quote state | Rule | Standard two-sided liquidity |
-| --- | --- | --- | --- |
-| 1 | Incomplete | Any side has missing, invalid or nonpositive price or size | Exclude and count separately |
-| 2 | Crossed | Bid exceeds ask | Exclude and count separately |
-| 3 | Locked | Positive bid equals positive ask | Include with zero spread when otherwise eligible |
-| 4 | Normal | Positive bid below positive ask | Include when otherwise eligible |
-
-For continuous liquidity and matching permit absent conditions, 1 or 1 with 82. Exclude 2 (including 2 with 82), 13, 14, 19 and 20. Permit absent indicators, 1 and flagged at-band indicators 5 and 6. Exclude outside-band indicators 2, 3, 4, 7, 8 and 11, including the observed 11,3 combination. Flag other unknown or conflicting combinations for review. Apply the same screen to normal and locked quotes. Retain invalid updates in order so they terminate prior valid state. Preserve extended-hours state for Phase 6 boundary analysis.
-
-Track input, duplicate, eligible and excluded row counts by date, feed and applicable population. Preserve all applicable exclusion reasons. Reconcile using distinct rows or a designated primary reason because reason counts can overlap.
-
-### 3.4 Quote intervals and time weighting
-
-Build `int_quote_intervals` once for both liquidity and trade matching.
-
-1. Order quote updates by ticker, source trading date and original SIP nanoseconds, resolving ties only where ordering evidence supports it. Include orderable invalid updates before determining the next update.
-2. Form nonoverlapping intervals `[start, end)`. Each new update ends the prior state, including when the new state is invalid. Bound intervals by the applicable session, close the last active state no later than session close, and keep the original timestamp for age. Resolve the opening state and ties in Phase 6.
-3. Calculate `spread = ask − bid`, `midpoint = (ask + bid) / 2` and `relative_spread_bps = 10,000 × spread / midpoint` for usable quotes. Undefined calculations return `NULL`.
-4. Store effective intervals. For each intersecting minute, compute `overlap_ns = max(0, min(end, minute_end) − max(start, minute_start))` using nanosecond boundaries. Splitting a quote into permanently stored minute rows is unnecessary.
-5. Sum eligible overlaps for valid duration. For each measure `x`, calculate `sum(x × eligible overlap_ns) / sum(eligible overlap_ns)`. Weight quote-level relative spreads directly. Invalid and uncovered periods contribute no weight. Keep their absence visible through coverage.
-
-**Acceptance example.** In a 60-second minute, a $0.02 spread for 10 seconds, a crossed market for 30 seconds and a $0.04 spread for 20 seconds yield 50% coverage and a time-weighted spread of approximately $0.03333. The first spread ends as soon as the crossed quote arrives.
-
-### 3.5 Matching trades to quotes
-
-Start with comparison-eligible trades. Evaluate a left point-in-interval join on equal ticker and trading date with `quote_start_ns ≤ trade_timestamp_ns < quote_end_ns`. Apply the tie policy before accepting a same-time quote. The goal is the latest preceding state, with at most one match per trade.
-
-- Never use a future quote. Use reliable ordering evidence for timestamp ties. Do not assume trade and quote sequence numbers share a common order. Flag unresolved ties as ambiguous and leave the trade unmatched.
+- Use `no_preceding_state` when uncovered. Exact trade and quote SIP ties are `ambiguous_ordering` even for invalid states. There is no shared sequence order. Otherwise use `invalid_state` or `matched`. A match requires a strictly earlier quote. Keep every candidate, including distinct trades at the same time.
 - Evaluate the prevailing state before filtering for quote eligibility. If it is invalid, do not search backward for an older valid state.
-- Calculate `quote_age_ns = trade_timestamp_ns − original quote_timestamp_ns`. Retain age evidence where available and report age distributions and match coverage. **No arbitrary age cutoff applies.** Any future limit needs a documented business or data-quality justification.
+- Calculate `quote_age_ns = trade_timestamp_ns − original quote_timestamp_ns`. Retain age and state identifiers even for invalid and ambiguous states when available and report age distributions and match coverage. **No arbitrary age cutoff applies.** Any future limit needs a documented business or data-quality justification.
 - Preserve unmatched trades with a reason, including no preceding state, invalid state or ambiguous ordering. Exclude them from comparison measures while retaining independent activity eligibility.
 - For matched trades derive spread, midpoint and both deviations defined on Page 3. Classify using unrounded decimal prices. An outside-spread observation alone does not establish an error.
 
@@ -424,8 +316,6 @@ These decisions need evidence. Their timing lets later profiling use accepted Br
 
 | Resolve by | Evidence needed and decision |
 | --- | --- |
-| Phase 6, before interval and matching implementation | Measure same-time events, clock differences and available ordering evidence. Decide pre-open carry-in, uncovered opening periods, final interval and halt treatment. Profile interval lengths and quote ages by time and activity, including median, p90, p95 and p99. Compare coverage before considering any age restriction. |
-| Phase 6 | Check the interval join plan and practical feasibility. A combined ordered stream carrying forward the latest state, including invalid states, is an alternative only if justified. Avoid joins generating all earlier quote candidates. |
 | Phase 8, before Gold sign-off | Validate spread buckets, minute gaps, rolling warm-up and minimum valid returns. Confirm duration accumulators, weighting across tickers, precision tolerances, handling of unequal sessions and column completeness. |
 | Phase 9 | Recheck actual materialized view maintenance on new input. Both initial Silver builds used complete recomputation. |
 | Phases 9–10 | Define the exact SLA start boundary and stakeholder calendar, revision selection, rerun dependencies, recovery, publication and monitoring thresholds. Validate replacement and incremental behavior before automating it. |
@@ -498,7 +388,11 @@ Investigate timestamp ties, quote age, intervals and the feasibility of point-in
 
 Materialize `int_quote_intervals` and `int_trades_with_quotes`. Reuse the same quote history for matching and liquidity.
 
-**Accept when** intervals have nonnegative duration, do not overlap within a ticker and date, and respect session bounds. Invalid updates interrupt valid coverage. No future quotes, negative matched ages, silent ambiguous matches or fallback through invalid states occur. Each comparison-eligible trade appears exactly once, matched plus unmatched equals eligible, and every matched trade has exactly one class.
+**Accept when** all [Phase 7 acceptance criteria](phase_6_silver_intermediate_profiling.md#phase-7-acceptance-proposal) are met.
+
+- Verify one positive interval per distinct regular ticker-time, adjacent through close without overlaps, valid + invalid + initial uncovered time equal to scheduled time per symbol, including zero-update symbols. Reproduce the 50% coverage example.
+- Reconcile exactly 112,823,561 November 30 candidate report keys and rows with all four outcomes. No missing, extra, duplicate, future, fallback or ambiguous matches. Require positive exact matched ages, one class and bucket per match, correct unrounded measures, and null comparison measures on unmatched rows.
+- Check boundary and tie fixtures, compare dense and sparse trade keys with an independent ordered reference, and inspect planned and actual join expansion, refresh strategy, timings, I/O, spill and cost when available.
 
 ### Phase 8 — Profile and implement Gold
 
