@@ -1,6 +1,6 @@
 # Tick Data Lakehouse project specifications
 
-**Agreed baseline · December 13, 2026 · Phase 4 accepted, Phase 5 in development**
+**Agreed baseline · December 13, 2026 · Phase 5 executed, pending review**
 
 This document governs the previous-session U.S. equities dashboard and both pipeline implementations. Where earlier planning notes, the README or exploratory examples differ, use this specification. The [November 30 report](nov30-exploration.md) and [profiling notebook](../notebooks/explore_nov30.ipynb) provide evidence for the design. They do not establish pipeline performance or acceptance.
 
@@ -15,7 +15,7 @@ This document governs the previous-session U.S. equities dashboard and both pipe
 | Development order and acceptance criteria | [7. Development and acceptance](#7-development-and-acceptance) |
 | Evidence and documentation | [8. References](#8-references) |
 
-Sections 1–4 govern unless marked provisional or proposed. [Phase 1](phase_1_pre_bronze_validation.md), [Phase 2](phase_2_bronze_results.md), [Phase 3](phase_3_bronze_acceptance.md) and [Phase 4](phase_4_silver_staging_profiling.md) are accepted. The first full Silver staging execution requires approval.
+Sections 1–4 govern unless marked provisional or proposed. [Phase 1](phase_1_pre_bronze_validation.md), [Phase 2](phase_2_bronze_results.md), [Phase 3](phase_3_bronze_acceptance.md) and [Phase 4](phase_4_silver_staging_profiling.md) are accepted. The [Phase 5 staging checks](phase_5_staging_results.md) passed for November 30. Review the results before Phase 6.
 
 ## 1. Requirements
 
@@ -191,7 +191,7 @@ Reconcile by the full economic family key across the source date and revision. R
 | 2, 7, 9, 10, 22, 29, 32, 35, 52, 53 | Activity only. |
 | 14, 37, 41 or absent | Permit activity and comparison when otherwise eligible. |
 
-For comparison require ordinary code 0 and no condition outside 14, 37 and 41. The public Massive Update Volume table marks only 15, 16 and 38 as No among the 21 observed codes. The separate authenticated consolidated-field lookup remains pending. Explicit project exclusions still apply.
+For comparison require ordinary code 0 and no condition outside 14, 37 and 41. The public Massive Update Volume table marks only 15, 16 and 38 as No among the 21 observed codes. Massive marks conditions 12 (Form T) and 13 (extended hours, sold out of sequence) as eligible for volume updates. Our regular-session dashboard excludes both by project policy, even when the SIP report arrives inside the session. The separate authenticated consolidated-field lookup remains pending. Explicit project exclusions still apply.
 
 **Quotes**
 
@@ -424,10 +424,10 @@ These decisions need evidence. Their timing lets later profiling use accepted Br
 
 | Resolve by | Evidence needed and decision |
 | --- | --- |
-| Phase 5 | Check runtime reconciliation, eligibility counts, exceptions and materialized view behavior after approval. |
 | Phase 6, before interval and matching implementation | Measure same-time events, clock differences and available ordering evidence. Decide pre-open carry-in, uncovered opening periods, final interval and halt treatment. Profile interval lengths and quote ages by time and activity, including median, p90, p95 and p99. Compare coverage before considering any age restriction. |
 | Phase 6 | Check the interval join plan and practical feasibility. A combined ordered stream carrying forward the latest state, including invalid states, is an alternative only if justified. Avoid joins generating all earlier quote candidates. |
 | Phase 8, before Gold sign-off | Validate spread buckets, minute gaps, rolling warm-up and minimum valid returns. Confirm duration accumulators, weighting across tickers, precision tolerances, handling of unequal sessions and column completeness. |
+| Phase 9 | Recheck actual materialized view maintenance on new input. Both initial Silver builds used complete recomputation. |
 | Phases 9–10 | Define the exact SLA start boundary and stakeholder calendar, revision selection, rerun dependencies, recovery, publication and monitoring thresholds. Validate replacement and incremental behavior before automating it. |
 | Phases 11–12 | Choose classic ingestion strategy, document differences from SDP, verify equivalent work, measure refresh behavior, and select compute and tuning based on results. |
 
