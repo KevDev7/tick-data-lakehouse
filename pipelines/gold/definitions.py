@@ -1,4 +1,4 @@
-"""Four V1 serving views. Phase 8 is limited to the accepted November 30 inputs."""
+"""Four V1 serving views."""
 
 import sys
 from pyspark import pipelines as dp
@@ -10,15 +10,12 @@ if root not in sys.path:
     sys.path.append(root)
 
 from gold import metrics as M  # noqa: E402
-from silver.rules import DAY  # noqa: E402
 
 GOLD = "tick_data_lakehouse.sdp_gold."
 
 
 def silver(name):
-    return spark.read.table("tick_data_lakehouse.sdp_silver." + name).where(
-        f"trading_date = date'{DAY}'"
-    )
+    return spark.read.table("tick_data_lakehouse.sdp_silver." + name)
 
 
 @dp.materialized_view(name=GOLD + "intraday_market_metrics")

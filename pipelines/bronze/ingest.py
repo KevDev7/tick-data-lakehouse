@@ -3,7 +3,7 @@ from pyspark import pipelines as dp
 from pyspark.sql import SparkSession
 
 from bronze_reader import read_feed
-from source_manifest import DATE, OBJECTS, ROOT, VERSIONS, fingerprint
+from source_manifest import ROOT, SOURCES, fingerprint
 
 spark = SparkSession.getActiveSession()
 run_id = spark.conf.get("tick.ingestion_run_id", "").strip()
@@ -11,18 +11,20 @@ if not run_id:
     raise ValueError("Set tick.ingestion_run_id in pipeline Configuration before each update.")
 
 
-def register(feed):
-    source = OBJECTS[feed]
-    expected = f"{ROOT}/{feed}_v1/2026/11/{DATE}.csv.gz"
-    if source["path"] != expected or fingerprint(source) != VERSIONS[feed]:
+def register(feed, day, objects, versions):
+    source = objects[feed]
+    expected = f"{ROOT}/{feed}_v1/{day[:4]}/{day[5:7]}/{day}.csv.gz"
+    if source["path"] != expected or fingerprint(source) != versions[feed]:
         raise ValueError(f"Check the approved manifest for {feed}")
 
-    dp.create_streaming_table(name=feed)
+    suffix = day.replace("-", "")
 
-    @dp.append_flow(target=feed, name=f"{feed}_20261130")
+    @dp.append_flow(target=feed, name=f"{feed}_{suffix}")
     def ingest():
-        return read_feed(spark, feed, source, VERSIONS[feed], run_id)
+        return read_feed(spark, feed, source, versions[feed], run_id)
 
 
-register("trades")
-register("quotes")
+for feed in ("trades", "quotes"):
+    dp.create_streaming_table(name=feed)
+    for day, (objects, versions) in SOURCES.items():
+        register(feed, day, objects, versions)

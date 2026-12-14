@@ -1,4 +1,4 @@
-"""November 30 policy. Code namespaces are independent. No network calls in SDP.
+"""Regular session policy. Code namespaces are independent. No network calls in SDP.
 
 Source: https://massive.com/glossary/conditions-indicators (public Update Volume
 column, not the authenticated API). Project decisions: spec §3.3. Applies to
@@ -71,8 +71,9 @@ INDICATORS = {
 KNOWN_INDICATORS = ("", "1", "2", "3", "4", "5", "6", "7", "8", "3,11")
 ALLOWED_INDICATORS = ("", "1", "5", "6")
 
-# Single approved calendar entry. Use integer UTC nanoseconds at boundaries.
+# Approved sessions share regular hours and UTC offset. Use integer UTC nanoseconds at boundaries.
 DAY = "2026-11-30"
+NEXT_DAY = "2026-12-01"
 NY = ZoneInfo("America/New_York")
 
 
@@ -83,3 +84,17 @@ def boundary(hour, minute=0):
 
 DAY_START, OPEN, CLOSE = boundary(0), boundary(9, 30), boundary(16)
 DAY_END = DAY_START + 86_400_000_000_000  # Normal 24-hour date, no DST transition.
+
+
+def session_time(first_day_ns):
+    """Map a November 30 boundary to the row's admitted session in integer ns."""
+    from pyspark.sql import functions as F
+
+    offset = (
+        int(datetime.fromisoformat(NEXT_DAY).replace(tzinfo=NY).timestamp())
+        * 1_000_000_000
+        - DAY_START
+    )
+    return F.when(F.col("trading_date") == DAY, first_day_ns).when(
+        F.col("trading_date") == NEXT_DAY, first_day_ns + offset
+    )

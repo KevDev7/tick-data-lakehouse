@@ -1,4 +1,4 @@
-"""Session states and report-time comparisons for the accepted November 30 inputs."""
+"""Session states and report-time comparisons for the approved sessions."""
 
 from pyspark.sql import Window, functions as F
 
@@ -14,20 +14,22 @@ def basis_points(amount):
 
 
 def quote_intervals(quotes):
-    # Phase 4 verified quote sequence uniqueness for this snapshot. Never remove
+    # Ignore redundant copies and preserve the original update. Never remove
     # invalid states before lead. Only the last sequence at an instant has duration.
     order = Window.partitionBy(*KEY).orderBy("sip_timestamp", "sequence_number")
     ns = c("sip_timestamp")
     usable = c("is_eligible")
     bid, ask = c("bid_price"), c("ask_price")
     return (
-        quotes.where((c("trading_date") == R.DAY) & (ns >= R.OPEN) & (ns < R.CLOSE))
+        quotes.where((ns >= R.session_time(R.OPEN)) & (ns < R.session_time(R.CLOSE)))
         .select(
             *KEY,
             ns.alias("quote_timestamp_ns"),
             c("sequence_number").alias("quote_sequence_number"),
             ns.alias("quote_start_ns"),
-            F.lead(ns, 1, R.CLOSE).over(order).alias("quote_end_ns"),
+            F.coalesce(F.lead(ns).over(order), R.session_time(R.CLOSE)).alias(
+                "quote_end_ns"
+            ),
             "bid_price",
             "ask_price",
             "bid_size",
@@ -50,9 +52,7 @@ def quote_intervals(quotes):
 
 
 def trades_with_quotes(trades, intervals):
-    points = trades.where(
-        (c("trading_date") == R.DAY) & c("is_trade_quote_eligible")
-    ).select(
+    points = trades.where(c("is_trade_quote_eligible")).select(
         *KEY,
         *[
             c(name).alias("trade_" + name)

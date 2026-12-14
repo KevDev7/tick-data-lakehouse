@@ -1,4 +1,5 @@
 """Approved immutable inputs. Replacing an entry requires a separate revision review."""
+
 import hashlib
 import json
 
@@ -34,4 +35,32 @@ def fingerprint(metadata):
 VERSIONS = {
     "trades": "dcff352453ba8fc5d33833830ad9acdb61d5d7caae19acbcdbd264b0353d8978",
     "quotes": "c0062f98ac726ce87936b51658b4457d38aae9696ddf3f4f1fc3bef77d029171",
+}
+
+# Each approved date owns separate append flows. Keep the original pair intact.
+DECEMBER_OBJECTS = {
+    "trades": {
+        "path": "s3://tick-data-lakehouse-source-645968351825-us-east-1/us_stocks_sip/trades_v1/2026/12/2026-12-01.csv.gz",
+        "modified_utc": "2026-12-11T23:40:27+00:00",
+        "bytes": 3184405949,
+        "etag": "50abbb04fa77a0d5d03e70dc5cbbff0b-95",
+        "checksum_type": "COMPOSITE",
+        "crc32": "O6s4jQ==-95",
+    },
+    "quotes": {
+        "path": "s3://tick-data-lakehouse-source-645968351825-us-east-1/us_stocks_sip/quotes_v1/2026/12/2026-12-01.csv.gz",
+        "modified_utc": "2026-12-12T00:01:34+00:00",
+        "bytes": 8993640912,
+        "etag": "d7b7f6653e9df79543f0be7a083c9e73-269",
+        "checksum_type": "COMPOSITE",
+        "crc32": "pSbxtg==-269",
+    },
+}
+DECEMBER_VERSIONS = {
+    "quotes": "c383047416730ad70e220d8fe1eefbb0a3be7b158bb15416da344036e342d8a2",
+    "trades": "2f8dfe9042ea27804fe248776f35cb3fc40fab2a24813c4c192d0b70ccb402de",
+}
+SOURCES = {
+    DATE: (OBJECTS, VERSIONS),
+    "2026-12-01": (DECEMBER_OBJECTS, DECEMBER_VERSIONS),
 }

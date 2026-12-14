@@ -55,16 +55,16 @@ def typed(rows, feed, repeated_keys):
         fields["indicators"] = codes("indicators")
     df = mark_events(rows, feed, repeated_keys).withColumns(fields)
     sip = c("sip_timestamp")
-    in_day = sip.between(R.DAY_START, R.DAY_END - 1)
+    in_day = sip.between(R.session_time(R.DAY_START), R.session_time(R.DAY_END) - 1)
     session = (
         F.when(~F.coalesce(in_day, F.lit(False)), "invalid")
-        .when(sip < R.OPEN, "pre")
-        .when(sip < R.CLOSE, "regular")
+        .when(sip < R.session_time(R.OPEN), "pre")
+        .when(sip < R.session_time(R.CLOSE), "regular")
         .otherwise("post")
     )
     issues = [
         reason(c("ticker").isNull() | (F.trim("ticker") == ""), "invalid_ticker"),
-        reason(~c("trading_date").eqNullSafe(F.lit(R.DAY).cast("date")), "unexpected_date"),
+        reason(R.session_time(R.OPEN).isNull(), "unexpected_date"),
         reason(c("source_file_version").isNull(), "missing_revision"),
         reason(c("_corrupt_record").isNotNull(), "corrupt_record"),
         reason(c("_rescued_data").isNotNull(), "rescued_data"),

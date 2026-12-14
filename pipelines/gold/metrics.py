@@ -1,8 +1,8 @@
-"""Gold transformations for the single accepted November 30 session."""
+"""Gold transformations for the approved sessions."""
 
 from pyspark.sql import Window, functions as F
 
-from silver.rules import CLOSE, OPEN
+from silver.rules import CLOSE, OPEN, DAY, NEXT_DAY, session_time
 
 KEY = ["trading_date", "ticker"]
 MINUTE = 60_000_000_000
@@ -60,13 +60,13 @@ def market_measures(rows):
 
 
 def minute_start(ns):
-    return ns - F.pmod(ns - OPEN, F.lit(MINUTE))
+    return ns - F.pmod(ns, F.lit(MINUTE))
 
 
 def minute_liquidity(intervals):
     # Clip before enumerating only the minutes touched by each usable [start,end).
-    starts = F.greatest(c("quote_start_ns"), F.lit(OPEN))
-    ends = F.least(c("quote_end_ns"), F.lit(CLOSE))
+    starts = F.greatest(c("quote_start_ns"), session_time(OPEN))
+    ends = F.least(c("quote_end_ns"), session_time(CLOSE))
     pieces = (
         intervals.where(c("is_eligible") & (ends > starts))
         .withColumn(
@@ -104,9 +104,13 @@ def minute_liquidity(intervals):
 def intraday(trades, quotes, intervals):
     universe = trades.select(*KEY).unionByName(quotes.select(*KEY)).distinct()
     grid = universe.withColumn(
-        "_minute", F.explode(F.sequence(F.lit(OPEN), F.lit(CLOSE - 1), F.lit(MINUTE)))
+        "_minute",
+        F.explode(
+            F.sequence(session_time(OPEN), session_time(CLOSE) - 1, F.lit(MINUTE))
+        ),
     ).withColumn(
-        "session_duration_ns", F.least(F.lit(MINUTE), F.lit(CLOSE) - c("_minute"))
+        "session_duration_ns",
+        F.least(F.lit(MINUTE), session_time(CLOSE) - c("_minute")),
     )
     activity = (
         trades.where(c("is_volume_eligible"))
@@ -159,12 +163,29 @@ def daily(minutes):
         *[F.sum(name).cast(dtype).alias(name) for name, dtype in COMPONENTS.items()],
         F.sum("session_duration_ns").alias("session_duration_ns"),
     )
-    # No previous trading session in the approved snapshot.
-    return market_measures(totals).withColumns(
-        {
-            "volume_change_pct": F.lit(None).cast("double"),
-            "relative_spread_change_bps": F.lit(None).cast("double"),
-        }
+    # Only Dec 1 has an admitted predecessor. Never skip back a missing ticker.
+    market = market_measures(totals)
+    previous = market.where(c("trading_date") == DAY).select(
+        "ticker",
+        F.lit(NEXT_DAY).cast("date").alias("trading_date"),
+        c("trading_volume").alias("_prior_volume"),
+        c("avg_relative_spread_bps").alias("_prior_spread"),
+    )
+    return (
+        market.join(previous, KEY, "left")
+        .withColumns(
+            {
+                "volume_change_pct": F.when(
+                    c("_prior_volume") > 0,
+                    (c("trading_volume") - c("_prior_volume")).cast("double")
+                    * 100.0
+                    / c("_prior_volume").cast("double"),
+                ),
+                "relative_spread_change_bps": c("avg_relative_spread_bps")
+                - c("_prior_spread"),
+            }
+        )
+        .drop("_prior_volume", "_prior_spread")
     )
 
 
