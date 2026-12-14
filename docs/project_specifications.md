@@ -1,6 +1,6 @@
 # Tick Data Lakehouse project specifications
 
-**Agreed baseline · December 13, 2026 · Phase 1 design accepted**
+**Agreed baseline · December 13, 2026 · Phase 4 accepted, Phase 5 in development**
 
 This document governs the previous-session U.S. equities dashboard and both pipeline implementations. Where earlier planning notes, the README or exploratory examples differ, use this specification. The [November 30 report](nov30-exploration.md) and [profiling notebook](../notebooks/explore_nov30.ipynb) provide evidence for the design. They do not establish pipeline performance or acceptance.
 
@@ -15,7 +15,7 @@ This document governs the previous-session U.S. equities dashboard and both pipe
 | Development order and acceptance criteria | [7. Development and acceptance](#7-development-and-acceptance) |
 | Evidence and documentation | [8. References](#8-references) |
 
-Sections 1–4 state the agreed requirements unless explicitly marked provisional or proposed. Resolve each open decision using evidence at the indicated phase, then update its governing rule or schema here. **[Phase 1 pre-Bronze validation](phase_1_pre_bronze_validation.md) passed at the design level.** Phase 2 begins with small Auto Loader tests. Full ingestion and replay remain unverified.
+Sections 1–4 govern unless marked provisional or proposed. [Phase 1](phase_1_pre_bronze_validation.md), [Phase 2](phase_2_bronze_results.md), [Phase 3](phase_3_bronze_acceptance.md) and [Phase 4](phase_4_silver_staging_profiling.md) are accepted. The first full Silver staging execution requires approval.
 
 ## 1. Requirements
 
@@ -151,15 +151,25 @@ Before ingestion, compare current S3 metadata with the approved manifest. Match 
 
 - Preserve the original UTC Unix nanoseconds as `BIGINT`. Use SIP nanoseconds for event order, interval boundaries and matching. Derive reporting timestamps and minutes without using a lower-precision display timestamp as the join key.
 - Use `America/New_York` and the trading calendar for daylight saving time, holidays and early closes. The normal reporting window is **[09:30, 16:00)** Eastern. Replace 16:00 with the actual close on shortened days.
-- Preserve extended-hours rows and exclude them from standard dashboard calculations. Identify opening and closing auctions using condition codes and time together. Separate actual auction transactions from official price messages. Exclude identified auctions from continuous-session trade comparisons. Finalize their treatment in activity totals in Phase 4.
-- Build the ticker universe from the union of relevant trade and quote symbols for the date. Preserve trade-only and quote-only tickers. Use the same universe for the minute grid and daily coverage. Confirm instrument scope before finalizing filters.
+- Keep extended hours in staging. Use SIP report time for regular metrics. Include eligible in-window opening and reopening prints in activity. Account for closing prints separately during reconciliation only. Never backdate closing prints, add auction tables or dashboard metrics, or include auctions in continuous price comparisons.
+- Retain all observed securities. Use the union of symbols from both feeds, including quote-only and trade-only symbols, for daily coverage and the minute grid. No security master filter.
 - Once both feeds are validated, a known interval with no eligible trades has zero count, shares and dollars, and `NULL` VWAP. A known interval with no usable quotes has zero coverage and `NULL` liquidity averages. A missing feed is a publication failure, never evidence of zero activity.
 
 ### 3.3 Silver staging
 
 Convert source values explicitly, preserving lineage and flagging failed conversions. Parse comma-separated codes into integer arrays after CSV parsing. Use separately versioned trade conditions, quote conditions, quote indicators and correction mappings. Null codes alone do not disqualify a row. Resolve code combinations and unknowns using the relevant mappings and profiling.
 
-Keep one standardized row per reported event. Mark verified identical duplicate events and exclude redundant copies from calculations. Retain the evidence in staging. File replay, identical events and multiple reports about one economic trade are different cases. A repeated ID, sequence number or unchanged quote price alone does not prove duplication.
+Keep one standardized row per reported event. Check candidate event keys by feed, date and revision before admitting a new input. For a repeated key compare original source fields. Flag and exclude only verified redundant copies from metrics. Preserve conflicting events for investigation. Do not run unconditional full-row deduplication. The accepted November 30 revisions had no exact repeats. Preserve repeated prices and correction history.
+
+Parse numeric codes into separate namespaces. Treat absent lists as neutral. Retain malformed or unknown values in Bronze, flag affected staging rows and exclude them from affected calculations. Apply all relevant reasons. A restrictive condition wins over a permissive modifier. Preserve zero TRF timestamps as zero and interpret them as unavailable clocks.
+
+**Approved candidate keys** within each source revision. Revalidate on each new date. Trade ID alone and trade ticker plus sequence both repeat.
+
+| Entity | Candidate columns |
+| --- | --- |
+| Underlying trade | `trading_date, ticker, exchange, trf_id, id` |
+| Raw trade report | Underlying trade columns plus `sip_timestamp` |
+| Quote event | `trading_date, ticker, sequence_number` |
 
 **Trades**
 
@@ -171,7 +181,17 @@ Keep one standardized row per reported event. Mark verified identical duplicate 
 | Comparison eligibility | Evaluate suitability for comparison at report time separately. For example, an average-price transaction can add volume without representing a contemporaneous price. Document which conditions qualify. |
 | Dollar value | Multiply the decimal price by the decimal trade size before aggregation. Preserve sufficient precision through multiplication and summation. |
 
-Massive's NYSE correction glossary distinguishes regular trades (0), corrected data at original time (1), erroneous or canceled originals (7 or 8), cancellation and error messages (10 or 11), and correction messages carrying original incorrect data (12). Verify applicability by tape and feed. For the observed 8/10 pairs, neither row contributes volume. Keeping just the latest message or only code 0 is insufficient.
+Reconcile by the full economic family key across the source date and revision. Require matching tape and sequence and increasing SIP time for pairs. Code 0 alone is ordinary. Exclude both reports for 8 → 10 (canceled) and 7 → 11 (error). For 1 → 12 retain only code 1 as corrected data at the original report time, subject to activity filters. Exclude corrected families from comparison. The [Massive glossary](https://massive.com/glossary/conditions-indicators) labels the correction mapping NYSE. Application to tapes 2 and 3 is an inference from the observed families. Flag unknown, unmatched, ambiguous or conflicting families as unresolved and exclude them from metrics.
+
+| Observed trade codes | Project rule after validity and reconciliation |
+| --- | --- |
+| 15, 16, 38 | Official price messages. No activity or comparison. |
+| 8, 12, 13 | Separate closing prints (8) and extended reports (12, 13) from standard metrics. |
+| 17, 18 | In-session opening and reopening activity only. |
+| 2, 7, 9, 10, 22, 29, 32, 35, 52, 53 | Activity only. |
+| 14, 37, 41 or absent | Permit activity and comparison when otherwise eligible. |
+
+For comparison require ordinary code 0 and no condition outside 14, 37 and 41. The public Massive Update Volume table marks only 15, 16 and 38 as No among the 21 observed codes. The separate authenticated consolidated-field lookup remains pending. Explicit project exclusions still apply.
 
 **Quotes**
 
@@ -184,7 +204,7 @@ Require a valid ticker and SIP timestamp. Classify price and size state in the o
 | 3 | Locked | Positive bid equals positive ask | Include with zero spread when otherwise eligible |
 | 4 | Normal | Positive bid below positive ask | Include when otherwise eligible |
 
-Retain invalid state changes in the ordered quote history. A zero/zero quote is incomplete. Preserve legitimate updates even when prices repeat. Distinguish a zero TRF timestamp from a null or a usable event clock.
+For continuous liquidity and matching permit absent conditions, 1 or 1 with 82. Exclude 2 (including 2 with 82), 13, 14, 19 and 20. Permit absent indicators, 1 and flagged at-band indicators 5 and 6. Exclude outside-band indicators 2, 3, 4, 7, 8 and 11, including the observed 11,3 combination. Flag other unknown or conflicting combinations for review. Apply the same screen to normal and locked quotes. Retain invalid updates in order so they terminate prior valid state. Preserve extended-hours state for Phase 6 boundary analysis.
 
 Track input, duplicate, eligible and excluded row counts by date, feed and applicable population. Preserve all applicable exclusion reasons. Reconcile using distinct rows or a designated primary reason because reason counts can overlap.
 
@@ -232,7 +252,7 @@ Build both trade-quote Gold tables from `int_trades_with_quotes`. Keep ranges at
 
 Use the following logical table names within each implementation's three schemas. Each heading defines the grain. Gold grain columns form the required unique key. Event identifiers remain candidates until validated. Both implementations must expose equivalent business schemas. Technical run identifiers and timestamps can differ.
 
-Column groups below share the indicated type. **Decimal precision and scale are proposed**, as are numeric code ranges, integral quote sizes, and accumulator storage types. Validate them before use. Test intermediate arithmetic, sums, division and rounding for overflow and loss of precision. Use explicit decimal scales, including enough digits for a half-tick midpoint. Preserve precision through aggregation and round only for presentation.
+Column groups below share the indicated type. Staging types are approved for November 30. Revalidate ranges, scale and integral sizes for each new date. Preserve precision through multiplication. Validate downstream division, midpoint and accumulator precision at the relevant phase and round only for presentation.
 
 The following changes supersede the preliminary column names. They do not add parallel versions of the same measures.
 
@@ -307,7 +327,7 @@ Both `stg_trades` and `stg_quotes` contain the following fields, plus their resp
 | `bid_exchange`, `ask_exchange` | INT |
 | `indicators` | `ARRAY<INT>` |
 | `quote_type` | STRING |
-| `is_two_sided`, `is_eligible` | BOOLEAN |
+| `is_two_sided`, `is_at_band`, `is_eligible` | BOOLEAN |
 
 ### Silver — intermediate
 
@@ -404,24 +424,12 @@ These decisions need evidence. Their timing lets later profiling use accepted Br
 
 | Resolve by | Evidence needed and decision |
 | --- | --- |
-| Phase 2, before full ingestion | Confirm Auto Loader parser and discovery behavior with small fixtures wherever practical. Define the ingestion attempt ID, canonical fingerprint encoding and manifest integration. Verify how both diagnostic fields behave together. |
-| Phase 4, before staging | Measure ranges and decimal scale, test round-trip precision, intermediate products and overflow, confirm integral quote sizes and code types. Investigate the 24,018 nonpositive trade sizes, nulls and zero TRF values. |
-| Phase 4 | Test full-day exact duplicates and identifier uniqueness. Resolve matching of correction families by tape, multiple and unknown codes, indicator combinations, and disposition of unresolved reports. Confirm security scope, auction identification and contribution by metric. |
+| Phase 5 | Check runtime reconciliation, eligibility counts, exceptions and materialized view behavior after approval. |
 | Phase 6, before interval and matching implementation | Measure same-time events, clock differences and available ordering evidence. Decide pre-open carry-in, uncovered opening periods, final interval and halt treatment. Profile interval lengths and quote ages by time and activity, including median, p90, p95 and p99. Compare coverage before considering any age restriction. |
 | Phase 6 | Check the interval join plan and practical feasibility. A combined ordered stream carrying forward the latest state, including invalid states, is an alternative only if justified. Avoid joins generating all earlier quote candidates. |
 | Phase 8, before Gold sign-off | Validate spread buckets, minute gaps, rolling warm-up and minimum valid returns. Confirm duration accumulators, weighting across tickers, precision tolerances, handling of unequal sessions and column completeness. |
 | Phases 9–10 | Define the exact SLA start boundary and stakeholder calendar, revision selection, rerun dependencies, recovery, publication and monitoring thresholds. Validate replacement and incremental behavior before automating it. |
 | Phases 11–12 | Choose classic ingestion strategy, document differences from SDP, verify equivalent work, measure refresh behavior, and select compute and tuning based on results. |
-
-**Candidate identifiers for Phase 4.** None is a proven source primary key.
-
-| Entity | Candidate columns |
-| --- | --- |
-| Underlying trade | `trading_date, ticker, exchange, trf_id, id` |
-| Raw trade report | Underlying trade columns plus `sip_timestamp` |
-| Quote event | `trading_date, ticker, sequence_number` |
-
-Test within a defined source revision. Also test trade ID alone and ticker plus sequence in both feeds. The first 100,000 rows of each file contained no exact repeats, but two trade keys repeated with different correction codes and SIP times. The samples covered only 22 trade tickers and seven quote tickers. Full-day uniqueness remains open.
 
 ## 6. Deferred enhancements
 
@@ -450,7 +458,7 @@ Confirm the two input objects, parser behavior, lineage, revision tracking and o
 
 First test the real Auto Loader reader with small isolated fixtures wherever practical. Cover quoted lists, empty fields, literal `NULL`, malformed quotes, missing and extra fields, reordered headers, date isolation and unchanged replay. Record any untested behavior and investigate discrepancies before the full run.
 
-The project owner creates, configures and executes the production pipeline through the Databricks UI. Obtain explicit approval before expensive runs or repeated full-day processing. Ingest only the designated pair into the two SDP streaming tables. Capture basic elapsed times per feed and stage from this point onward. Treat these timings as development observations.
+For V1 the assistant may manage the existing pipeline. Obtain approval for costly runs and repeated full-day processing. The owner takes a hands-on role in V2–V4. Keep November 30 isolated and record development timings.
 
 **Accept when** the 20-column trades and 21-column quotes tables are inspectable, source fields are strings, lineage is populated, both revisions match the manifest before and after ingestion, rescued fields and detected malformed rows are accounted for, and only November 30 was ingested.
 
@@ -470,7 +478,7 @@ Use the [independent November 30 baseline](nov30-exploration.md) for the profile
 
 ### Phase 4 — Profile for Silver staging
 
-Use accepted Bronze tables for the numeric, uniqueness, duplicate, correction, code, session and auction investigations in Section 5. Inspect examples including A sequence 2518314 and AA sequence 2518334.
+Use accepted Bronze tables for the numeric, uniqueness, duplicate, correction, code, session and auction investigations. Inspect examples including A sequence 2518314 and AA sequence 2518334.
 
 **Accept when** type and key decisions have evidence, mappings cover observed combinations or define an explicit unresolved outcome, and eligibility rules specify how affected trades, quotes and auctions flow into each metric.
 
