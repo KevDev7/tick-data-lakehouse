@@ -1,6 +1,6 @@
 # Tick Data Lakehouse project specifications
 
-**Agreed baseline · December 13, 2026 · Phase 5 executed, pending review**
+**Agreed baseline · December 13, 2026 · November 30 Bronze, Silver and Gold accepted · Phase 9A in review**
 
 This document governs the previous-session U.S. equities dashboard and both pipeline implementations. Where earlier planning notes, the README or exploratory examples differ, use this specification. The [November 30 report](nov30-exploration.md) and [profiling notebook](../notebooks/explore_nov30.ipynb) provide evidence for the design. They do not establish pipeline performance or acceptance.
 
@@ -104,8 +104,8 @@ Use the calendar's immediately preceding trading date for the same ticker. Never
 
 - Generate the complete minute grid for the daily universe. Each bucket starts at `minute_start` and ends at the next minute or session close, whichever is earlier. A regular full day has 390 minutes.
 - Show count, volume, dollar volume, VWAP, time-weighted absolute and relative spreads, bid and ask sizes, and valid quote coverage using the daily definitions at minute grain. Use actual bucket duration for the coverage denominator.
-- **Five-minute rolling volume** sums the current minute and four preceding clock minutes within the session. Empty minutes remain present. Resolve initial partial windows in Phase 8.
-- **15-minute rolling VWAP return volatility** uses the sample standard deviation of consecutive one-minute log returns, `ln(VWAP_t / VWAP_previous_minute)`, without annualization. Both observations must be present and positive. Do not bridge gaps or substitute zero returns. The proposed complete-window policy requires 15 valid returns from 16 consecutive prices. Validate coverage in Phase 8.
+- **Five-minute rolling volume** sums the current minute and four preceding clock minutes within the session. Empty minutes remain present. Leave the first four minutes null.
+- **15-minute rolling VWAP return volatility** uses the sample standard deviation of consecutive one-minute log returns, `ln(VWAP_t / VWAP_previous_minute)`, without annualization. Both observations must be present and positive. Do not bridge gaps or substitute zero returns. Require 15 valid returns from 16 consecutive prices.
 - Reset both rolling windows at session boundaries. Do not carry a previous session's values into the open.
 
 ### Page 3 — Trade-Quote Analysis
@@ -238,7 +238,7 @@ Left join comparison candidates to the shared intervals on ticker, trading date 
 | Inside spread | `bid < p < ask` |
 | Outside spread | `p < bid` or `p > ask`, including away from a locked price |
 
-Assign each matched trade to one nonoverlapping spread range using unrounded relative spread in bp. Proposed ranges are `[0, 2)`, `[2, 5)`, `[5, 10)`, `[10, 20)` and `[20, ∞)`. Validate them in Phase 8.
+Assign each matched trade to one nonoverlapping spread range using unrounded relative spread in bp. The accepted ranges are `[0, 2)`, `[2, 5)`, `[5, 10)`, `[10, 20)` and `[20, ∞)`. See the [Gold results](phase_8_gold_results.md).
 
 ### 3.6 Gold aggregation and rollups
 
@@ -442,7 +442,7 @@ Operational audit storage, automated publication and recovery, monitoring thresh
 
 ## 7. Development and acceptance
 
-Develop manually, one layer at a time. Use November 30 only through Phase 8. Each phase below states what must be observed or decided before advancing. Where a release check applies before orchestration, perform it manually.
+Develop manually, one layer at a time. Use November 30 only through Phase 9A. Each phase below states what must be observed or decided before advancing. Where a release check applies before orchestration, perform it manually.
 
 ### Phase 1 — Pre-Bronze validation
 
@@ -515,7 +515,23 @@ Resolve Section 5's Gold decisions and materialize all four Gold tables. Check s
 
 ### Phase 9 — Dashboard and multi-day validation
 
-Connect the three pages to Gold. Introduce December 1–4 individually in chronological order. Reconcile both feeds for each date and verify earlier dates have no duplicate appends before advancing. Test unchanged replays and replacement behavior using controlled revisions without altering original files. Recompute affected dates and dependent comparisons, including the following trading day when necessary.
+Review each subphase before starting the next.
+
+#### 9A — November 30 dashboard
+
+Connect the three AI/BI pages in Section 2 to the four accepted Gold views. Use November 30 only and leave upstream tables unchanged.
+
+**Accept when** the pages render, totals reconcile to [Phase 8](phase_8_gold_results.md), ticker controls work, and the session, refresh time, coverage and units are clear. Verify an active and an inactive example, including null changes, rolling warm-up, missing volatility and undefined rates.
+
+#### 9B — December 1 incremental validation
+
+Admit December 1 only. Verify both feeds and actual view maintenance strategies against the first build, including the floating-point planning findings. Adapt the dashboard date, minute labels and refresh time to the selected session.
+
+**Accept when** December 1 reconciles, November 30 remains unchanged, windows reset, and both changes compare with November 30 for the same ticker. Verify missing comparisons and zero divisors remain null.
+
+#### 9C — Remaining dates, replay and replacement
+
+Introduce December 2–4 individually in chronological order. Reconcile both feeds for each date and verify earlier dates have no duplicate appends before advancing. Test unchanged replays and replacement behavior using controlled revisions without altering original files. Recompute affected dates and dependent comparisons, including the following trading day when necessary.
 
 **Accept when** all five dates reconcile, incremental results agree with equivalent reprocessing, and reruns neither lose nor multiply rows. A replacement selects one intended revision per feed and updates dependent metrics. Verify November 30's null changes, subsequent calendar comparisons, session boundary cases and the dashboard's displayed date, labels, coverage and refresh timestamp.
 

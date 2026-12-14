@@ -1,0 +1,1855 @@
+{
+  "datasets": [
+    {
+      "name": "market",
+      "displayName": "Regular session by ticker",
+      "queryLines": [
+        "SELECT ticker, trade_count, trading_volume, dollar_volume, vwap,\n",
+        "       avg_spread, avg_relative_spread_bps, avg_bid_size, avg_ask_size, valid_quote_coverage_pct, valid_quote_duration_ns, session_duration_ns,\n",
+        "       coalesce(cast(volume_change_pct AS STRING), 'N/A') AS volume_change,\n",
+        "       coalesce(cast(relative_spread_change_bps AS STRING), 'N/A') AS spread_change,\n",
+        "       coalesce(format_number(avg_spread, 6), 'N/A') AS avg_spread_label,\n",
+        "       coalesce(format_number(vwap, 6), 'N/A') AS vwap_label,\n",
+        "       coalesce(format_number(avg_bid_size, 2), 'N/A') AS avg_bid_size_label,\n",
+        "       coalesce(format_number(avg_ask_size, 2), 'N/A') AS avg_ask_size_label\n",
+        "FROM daily_market_metrics WHERE trading_date = DATE '2026-11-30'\n",
+        "ORDER BY dollar_volume DESC, ticker"
+      ],
+      "columns": [
+        {
+          "displayName": "Coverage",
+          "expression": "100.0 * SUM(`valid_quote_duration_ns`) / SUM(`session_duration_ns`)"
+        }
+      ],
+      "catalog": "tick_data_lakehouse",
+      "schema": "sdp_gold"
+    },
+    {
+      "name": "symbols",
+      "displayName": "Ticker list",
+      "queryLines": [
+        "SELECT ticker FROM daily_market_metrics WHERE trading_date = DATE '2026-11-30' ORDER BY ticker"
+      ],
+      "catalog": "tick_data_lakehouse",
+      "schema": "sdp_gold"
+    },
+    {
+      "name": "minutes",
+      "displayName": "One-minute liquidity",
+      "queryLines": [
+        "SELECT ticker, date_format(timestampadd(MINUTE, (unix_micros(minute_start) - 1796049000000000L) DIV 60000000L,\n",
+        "       TIMESTAMP_NTZ '2026-11-30 09:30:00'), 'HH:mm') AS minute_et,\n",
+        "       trade_count, trading_volume, dollar_volume, vwap, avg_spread, avg_relative_spread_bps,\n",
+        "       avg_bid_size, avg_ask_size, valid_quote_coverage_pct, rolling_volume, 10000D * rolling_volatility AS rolling_volatility,\n",
+        "       coalesce(format_number(vwap, 6), 'N/A') AS vwap_label,\n",
+        "       coalesce(format_number(avg_bid_size, 2), 'N/A') AS avg_bid_size_label,\n",
+        "       coalesce(format_number(avg_ask_size, 2), 'N/A') AS avg_ask_size_label,\n",
+        "       coalesce(format_number(avg_spread, 6), 'N/A') AS avg_spread_label,\n",
+        "       coalesce(format_number(avg_relative_spread_bps, 4), 'N/A') AS avg_relative_spread_bps_label,\n",
+        "       coalesce(format_number(rolling_volume, 3), 'N/A') AS rolling_volume_label,\n",
+        "       coalesce(format_number(rolling_volatility, 4), 'N/A') AS rolling_volatility_label\n",
+        "FROM intraday_market_metrics WHERE trading_date = DATE '2026-11-30' AND ticker = :symbol\n",
+        "ORDER BY minute_start"
+      ],
+      "parameters": [
+        {
+          "displayName": "Ticker",
+          "keyword": "symbol",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "NVDA"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "catalog": "tick_data_lakehouse",
+      "schema": "sdp_gold"
+    },
+    {
+      "name": "reports",
+      "displayName": "Report-time comparisons",
+      "queryLines": [
+        "SELECT ticker, eligible_trade_count, matched_trade_count, unmatched_trade_count, match_rate_pct,\n",
+        "       unmatched_rate_pct, avg_prevailing_spread, avg_relative_spread_bps,\n",
+        "       avg_absolute_midpoint_deviation, avg_absolute_midpoint_deviation_bps,\n",
+        "       coalesce(format_number(unmatched_rate_pct, 4), 'N/A') AS unmatched_rate_pct_label,\n",
+        "       coalesce(format_number(avg_prevailing_spread, 7), 'N/A') AS avg_prevailing_spread_label,\n",
+        "       coalesce(format_number(avg_relative_spread_bps, 4), 'N/A') AS avg_relative_spread_bps_label,\n",
+        "       coalesce(format_number(avg_absolute_midpoint_deviation, 7), 'N/A') AS avg_absolute_midpoint_deviation_label,\n",
+        "       coalesce(format_number(avg_absolute_midpoint_deviation_bps, 4), 'N/A') AS avg_absolute_midpoint_deviation_bps_label\n",
+        "FROM daily_trade_quote_metrics WHERE trading_date = DATE '2026-11-30' AND ticker = :symbol"
+      ],
+      "parameters": [
+        {
+          "displayName": "Ticker",
+          "keyword": "symbol",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "NVDA"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "catalog": "tick_data_lakehouse",
+      "schema": "sdp_gold"
+    },
+    {
+      "name": "prices",
+      "displayName": "Trade price vs. prevailing quote",
+      "queryLines": [
+        "SELECT price_class, pct,\n",
+        "       coalesce(format_number(pct, 4), 'N/A') AS pct_label\n",
+        "FROM daily_trade_quote_metrics\n",
+        "UNPIVOT INCLUDE NULLS (pct FOR price_class IN (\n",
+        "  at_bid_pct AS `At bid`, inside_spread_pct AS `Inside spread`, at_ask_pct AS `At ask`,\n",
+        "  at_locked_price_pct AS `At locked price`, outside_spread_pct AS `Outside spread`))\n",
+        "WHERE trading_date = DATE '2026-11-30' AND ticker = :symbol"
+      ],
+      "parameters": [
+        {
+          "displayName": "Ticker",
+          "keyword": "symbol",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "NVDA"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "catalog": "tick_data_lakehouse",
+      "schema": "sdp_gold"
+    },
+    {
+      "name": "ranges",
+      "displayName": "Matched trades by spread",
+      "queryLines": [
+        "SELECT CASE spread_range_sort WHEN 1 THEN '0–<2' WHEN 2 THEN '2–<5' WHEN 3 THEN '5–<10'\n",
+        "       WHEN 4 THEN '10–<20' WHEN 5 THEN '20+' END AS band,\n",
+        "       trade_count, trading_volume, avg_trade_size,\n",
+        "       coalesce(format_number(avg_trade_size, 4), 'N/A') AS avg_trade_size_label\n",
+        "FROM daily_spread_range_metrics WHERE trading_date = DATE '2026-11-30' AND ticker = :symbol\n",
+        "ORDER BY spread_range_sort"
+      ],
+      "parameters": [
+        {
+          "displayName": "Ticker",
+          "keyword": "symbol",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "NVDA"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "catalog": "tick_data_lakehouse",
+      "schema": "sdp_gold"
+    }
+  ],
+  "pages": [
+    {
+      "name": "daily",
+      "displayName": "Daily Market Overview",
+      "layout": [
+        {
+          "widget": {
+            "name": "daily_head",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Daily Market Overview\n",
+                "\n",
+                "**30 Nov 2026**  ·  09:30–16:00 ET  ·  Gold refreshed 13 Dec 2026 at 21:01 ET"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 9,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "daily_ticker",
+            "queries": [
+              {
+                "name": "choices",
+                "query": {
+                  "datasetName": "market",
+                  "fields": [
+                    {
+                      "name": "ticker",
+                      "expression": "`ticker`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "frame": {
+                "title": "Compare tickers",
+                "showTitle": true
+              },
+              "encodings": {
+                "fields": [
+                  {
+                    "queryName": "choices",
+                    "fieldName": "ticker",
+                    "displayName": "Ticker"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 0,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "daily_note",
+            "multilineTextboxSpec": {
+              "lines": [
+                "Select tickers to compare. Both daily changes are N/A because no prior session is loaded. N/A or null means unavailable."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 12,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "market_trade_count",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "market",
+                  "fields": [
+                    {
+                      "name": "total_trade_count",
+                      "expression": "SUM(`trade_count`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Trades",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "total_trade_count",
+                  "displayName": "Trades",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    },
+                    "abbreviation": "compact"
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 3,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "market_trading_volume",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "market",
+                  "fields": [
+                    {
+                      "name": "total_trading_volume",
+                      "expression": "SUM(`trading_volume`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Volume · shares",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "total_trading_volume",
+                  "displayName": "Volume · shares",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    },
+                    "abbreviation": "compact"
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 3,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "market_dollar_volume",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "market",
+                  "fields": [
+                    {
+                      "name": "total_dollar_volume",
+                      "expression": "SUM(`dollar_volume`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Dollar volume · USD",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "total_dollar_volume",
+                  "displayName": "Dollar volume · USD",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    },
+                    "abbreviation": "compact"
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 3,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "market_valid_quote_coverage_pct",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "market",
+                  "fields": [
+                    {
+                      "name": "total_valid_quote_coverage_pct",
+                      "expression": "MEASURE(`Coverage`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Quote coverage · %",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "total_valid_quote_coverage_pct",
+                  "displayName": "Quote coverage · %",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 3
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 3,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "activity",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "market",
+                  "fields": [
+                    {
+                      "name": "ticker",
+                      "expression": "`ticker`"
+                    },
+                    {
+                      "name": "trade_count",
+                      "expression": "`trade_count`"
+                    },
+                    {
+                      "name": "trading_volume",
+                      "expression": "`trading_volume`"
+                    },
+                    {
+                      "name": "dollar_volume",
+                      "expression": "`dollar_volume`"
+                    },
+                    {
+                      "name": "vwap_label",
+                      "expression": "`vwap_label`"
+                    },
+                    {
+                      "name": "volume_change",
+                      "expression": "`volume_change`"
+                    }
+                  ],
+                  "disaggregated": true,
+                  "orders": [
+                    {
+                      "direction": "DESC",
+                      "expression": "`dollar_volume`"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "frame": {
+                "title": "Trading activity  ·  ranked by dollar volume",
+                "showTitle": true
+              },
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "ticker",
+                    "displayName": "Ticker"
+                  },
+                  {
+                    "fieldName": "trade_count",
+                    "displayName": "Trades"
+                  },
+                  {
+                    "fieldName": "trading_volume",
+                    "displayName": "Shares"
+                  },
+                  {
+                    "fieldName": "dollar_volume",
+                    "displayName": "Value ($)"
+                  },
+                  {
+                    "fieldName": "vwap_label",
+                    "displayName": "VWAP ($)"
+                  },
+                  {
+                    "fieldName": "volume_change",
+                    "displayName": "Volume Δ (%)"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 6,
+            "width": 12,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "liquidity",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "market",
+                  "fields": [
+                    {
+                      "name": "ticker",
+                      "expression": "`ticker`"
+                    },
+                    {
+                      "name": "avg_spread_label",
+                      "expression": "`avg_spread_label`"
+                    },
+                    {
+                      "name": "avg_relative_spread_bps",
+                      "expression": "`avg_relative_spread_bps`"
+                    },
+                    {
+                      "name": "avg_bid_size_label",
+                      "expression": "`avg_bid_size_label`"
+                    },
+                    {
+                      "name": "avg_ask_size_label",
+                      "expression": "`avg_ask_size_label`"
+                    },
+                    {
+                      "name": "valid_quote_coverage_pct",
+                      "expression": "`valid_quote_coverage_pct`"
+                    },
+                    {
+                      "name": "spread_change",
+                      "expression": "`spread_change`"
+                    }
+                  ],
+                  "disaggregated": true,
+                  "orders": [
+                    {
+                      "direction": "DESC",
+                      "expression": "`avg_relative_spread_bps`"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "frame": {
+                "title": "Time-weighted liquidity  ·  sizes in shares",
+                "showTitle": true
+              },
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "ticker",
+                    "displayName": "Ticker"
+                  },
+                  {
+                    "fieldName": "avg_spread_label",
+                    "displayName": "Spread ($)"
+                  },
+                  {
+                    "fieldName": "avg_relative_spread_bps",
+                    "displayName": "Spread (bp)"
+                  },
+                  {
+                    "fieldName": "avg_bid_size_label",
+                    "displayName": "Bid shares"
+                  },
+                  {
+                    "fieldName": "avg_ask_size_label",
+                    "displayName": "Ask shares"
+                  },
+                  {
+                    "fieldName": "valid_quote_coverage_pct",
+                    "displayName": "Coverage (%)"
+                  },
+                  {
+                    "fieldName": "spread_change",
+                    "displayName": "Spread Δ (bp)"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 14,
+            "width": 12,
+            "height": 8
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "intraday",
+      "displayName": "Intraday Liquidity Analysis",
+      "layout": [
+        {
+          "widget": {
+            "name": "intraday_head",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Intraday Liquidity Analysis\n",
+                "\n",
+                "**30 Nov 2026**  ·  09:30–16:00 ET  ·  Gold refreshed 13 Dec 2026 at 21:01 ET"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 9,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "intraday_ticker",
+            "queries": [
+              {
+                "name": "choices",
+                "query": {
+                  "datasetName": "symbols",
+                  "fields": [
+                    {
+                      "name": "ticker",
+                      "expression": "`ticker`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "minutes_param",
+                "query": {
+                  "datasetName": "minutes",
+                  "parameters": [
+                    {
+                      "name": "symbol",
+                      "keyword": "symbol"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-single-select",
+              "frame": {
+                "title": "Ticker",
+                "showTitle": true
+              },
+              "encodings": {
+                "fields": [
+                  {
+                    "queryName": "choices",
+                    "fieldName": "ticker",
+                    "displayName": "Ticker"
+                  },
+                  {
+                    "queryName": "minutes_param",
+                    "parameterName": "symbol"
+                  }
+                ]
+              },
+              "selection": {
+                "defaultSelection": {
+                  "values": {
+                    "dataType": "STRING",
+                    "values": [
+                      {
+                        "value": "NVDA"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 0,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "intraday_note",
+            "multilineTextboxSpec": {
+              "lines": [
+                "Five-minute volume starts at 09:34 ET. Volatility needs 16 consecutive minute VWAPs. N/A and gaps mean unavailable."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 12,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "trend_rolling_volume",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "minutes",
+                  "fields": [
+                    {
+                      "name": "minute_et",
+                      "expression": "`minute_et`"
+                    },
+                    {
+                      "name": "rolling_volume",
+                      "expression": "`rolling_volume`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "frame": {
+                "title": "Rolling volume · 5 min",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "minute_et",
+                  "displayName": "Time (ET)",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "rolling_volume",
+                  "displayName": "Shares",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 3,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "trend_avg_relative_spread_bps",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "minutes",
+                  "fields": [
+                    {
+                      "name": "minute_et",
+                      "expression": "`minute_et`"
+                    },
+                    {
+                      "name": "avg_relative_spread_bps",
+                      "expression": "`avg_relative_spread_bps`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "Time-weighted relative spread",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "minute_et",
+                  "displayName": "Time (ET)",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "avg_relative_spread_bps",
+                  "displayName": "Basis points",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 3,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "trend_rolling_volatility",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "minutes",
+                  "fields": [
+                    {
+                      "name": "minute_et",
+                      "expression": "`minute_et`"
+                    },
+                    {
+                      "name": "rolling_volatility",
+                      "expression": "`rolling_volatility`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "VWAP return volatility · 15 min",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "minute_et",
+                  "displayName": "Time (ET)",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "rolling_volatility",
+                  "displayName": "Basis points",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 9,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "trend_valid_quote_coverage_pct",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "minutes",
+                  "fields": [
+                    {
+                      "name": "minute_et",
+                      "expression": "`minute_et`"
+                    },
+                    {
+                      "name": "valid_quote_coverage_pct",
+                      "expression": "`valid_quote_coverage_pct`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "Valid quote coverage",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "minute_et",
+                  "displayName": "Time (ET)",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "valid_quote_coverage_pct",
+                  "displayName": "Percent",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 9,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "minute_activity",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "minutes",
+                  "fields": [
+                    {
+                      "name": "minute_et",
+                      "expression": "`minute_et`"
+                    },
+                    {
+                      "name": "trade_count",
+                      "expression": "`trade_count`"
+                    },
+                    {
+                      "name": "trading_volume",
+                      "expression": "`trading_volume`"
+                    },
+                    {
+                      "name": "dollar_volume",
+                      "expression": "`dollar_volume`"
+                    },
+                    {
+                      "name": "vwap_label",
+                      "expression": "`vwap_label`"
+                    },
+                    {
+                      "name": "rolling_volume_label",
+                      "expression": "`rolling_volume_label`"
+                    },
+                    {
+                      "name": "rolling_volatility_label",
+                      "expression": "`rolling_volatility_label`"
+                    }
+                  ],
+                  "disaggregated": true,
+                  "orders": [
+                    {
+                      "direction": "ASC",
+                      "expression": "`minute_et`"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "frame": {
+                "title": "Minute activity  ·  volatility in bp, based on unannualized log returns",
+                "showTitle": true
+              },
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "minute_et",
+                    "displayName": "ET"
+                  },
+                  {
+                    "fieldName": "trade_count",
+                    "displayName": "Trades"
+                  },
+                  {
+                    "fieldName": "trading_volume",
+                    "displayName": "Shares"
+                  },
+                  {
+                    "fieldName": "dollar_volume",
+                    "displayName": "Value ($)"
+                  },
+                  {
+                    "fieldName": "vwap_label",
+                    "displayName": "VWAP ($)"
+                  },
+                  {
+                    "fieldName": "rolling_volume_label",
+                    "displayName": "5 min shares"
+                  },
+                  {
+                    "fieldName": "rolling_volatility_label",
+                    "displayName": "15 min SD (bp)"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 15,
+            "width": 12,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "minute_depth",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "minutes",
+                  "fields": [
+                    {
+                      "name": "minute_et",
+                      "expression": "`minute_et`"
+                    },
+                    {
+                      "name": "avg_spread_label",
+                      "expression": "`avg_spread_label`"
+                    },
+                    {
+                      "name": "avg_relative_spread_bps_label",
+                      "expression": "`avg_relative_spread_bps_label`"
+                    },
+                    {
+                      "name": "avg_bid_size_label",
+                      "expression": "`avg_bid_size_label`"
+                    },
+                    {
+                      "name": "avg_ask_size_label",
+                      "expression": "`avg_ask_size_label`"
+                    },
+                    {
+                      "name": "valid_quote_coverage_pct",
+                      "expression": "`valid_quote_coverage_pct`"
+                    }
+                  ],
+                  "disaggregated": true,
+                  "orders": [
+                    {
+                      "direction": "ASC",
+                      "expression": "`minute_et`"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "frame": {
+                "title": "Minute liquidity  ·  blank averages mean no valid quote time",
+                "showTitle": true
+              },
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "minute_et",
+                    "displayName": "ET"
+                  },
+                  {
+                    "fieldName": "avg_spread_label",
+                    "displayName": "Spread ($)"
+                  },
+                  {
+                    "fieldName": "avg_relative_spread_bps_label",
+                    "displayName": "Spread (bp)"
+                  },
+                  {
+                    "fieldName": "avg_bid_size_label",
+                    "displayName": "Bid shares"
+                  },
+                  {
+                    "fieldName": "avg_ask_size_label",
+                    "displayName": "Ask shares"
+                  },
+                  {
+                    "fieldName": "valid_quote_coverage_pct",
+                    "displayName": "Coverage (%)"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 22,
+            "width": 12,
+            "height": 7
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "matching",
+      "displayName": "Trade-Quote Analysis",
+      "layout": [
+        {
+          "widget": {
+            "name": "matching_head",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Trade-Quote Analysis\n",
+                "\n",
+                "**30 Nov 2026**  ·  09:30–16:00 ET  ·  Gold refreshed 13 Dec 2026 at 21:01 ET"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 9,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "matching_ticker",
+            "queries": [
+              {
+                "name": "choices",
+                "query": {
+                  "datasetName": "symbols",
+                  "fields": [
+                    {
+                      "name": "ticker",
+                      "expression": "`ticker`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "reports_param",
+                "query": {
+                  "datasetName": "reports",
+                  "parameters": [
+                    {
+                      "name": "symbol",
+                      "keyword": "symbol"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "prices_param",
+                "query": {
+                  "datasetName": "prices",
+                  "parameters": [
+                    {
+                      "name": "symbol",
+                      "keyword": "symbol"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "ranges_param",
+                "query": {
+                  "datasetName": "ranges",
+                  "parameters": [
+                    {
+                      "name": "symbol",
+                      "keyword": "symbol"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-single-select",
+              "frame": {
+                "title": "Ticker",
+                "showTitle": true
+              },
+              "encodings": {
+                "fields": [
+                  {
+                    "queryName": "choices",
+                    "fieldName": "ticker",
+                    "displayName": "Ticker"
+                  },
+                  {
+                    "queryName": "reports_param",
+                    "parameterName": "symbol"
+                  },
+                  {
+                    "queryName": "prices_param",
+                    "parameterName": "symbol"
+                  },
+                  {
+                    "queryName": "ranges_param",
+                    "parameterName": "symbol"
+                  }
+                ]
+              },
+              "selection": {
+                "defaultSelection": {
+                  "values": {
+                    "dataType": "STRING",
+                    "values": [
+                      {
+                        "value": "NVDA"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 0,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "matching_note",
+            "multilineTextboxSpec": {
+              "lines": [
+                "Comparison-eligible reports are a subset of activity. Prices use SIP report time. N/A or empty results mean no qualifying observations."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 12,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "reports_eligible_trade_count",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "reports",
+                  "fields": [
+                    {
+                      "name": "eligible_trade_count",
+                      "expression": "`eligible_trade_count`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Eligible trades",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "eligible_trade_count",
+                  "displayName": "Eligible trades",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 3,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "reports_matched_trade_count",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "reports",
+                  "fields": [
+                    {
+                      "name": "matched_trade_count",
+                      "expression": "`matched_trade_count`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Matched",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "matched_trade_count",
+                  "displayName": "Matched",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 3,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "reports_unmatched_trade_count",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "reports",
+                  "fields": [
+                    {
+                      "name": "unmatched_trade_count",
+                      "expression": "`unmatched_trade_count`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Unmatched",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "unmatched_trade_count",
+                  "displayName": "Unmatched",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 3,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "reports_match_rate_pct",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "reports",
+                  "fields": [
+                    {
+                      "name": "match_rate_pct",
+                      "expression": "`match_rate_pct`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Match rate · %",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "match_rate_pct",
+                  "displayName": "Match rate · %",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 3
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 3,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "price_chart",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "prices",
+                  "fields": [
+                    {
+                      "name": "price_class",
+                      "expression": "`price_class`"
+                    },
+                    {
+                      "name": "pct",
+                      "expression": "`pct`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "Trade price vs. quote · % of matches",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "price_class",
+                  "displayName": "Price class",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "custom-order",
+                      "orderedValues": [
+                        "At bid",
+                        "Inside spread",
+                        "At ask",
+                        "At locked price",
+                        "Outside spread"
+                      ]
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "pct",
+                  "displayName": "Percent",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 6,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "band_chart",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ranges",
+                  "fields": [
+                    {
+                      "name": "band",
+                      "expression": "`band`"
+                    },
+                    {
+                      "name": "trade_count",
+                      "expression": "`trade_count`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "Matched trades by relative spread",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "band",
+                  "displayName": "Spread (bp)",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "custom-order",
+                      "orderedValues": [
+                        "0–<2",
+                        "2–<5",
+                        "5–<10",
+                        "10–<20",
+                        "20+"
+                      ]
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "trade_count",
+                  "displayName": "Trades",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 6,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "deviations",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "reports",
+                  "fields": [
+                    {
+                      "name": "ticker",
+                      "expression": "`ticker`"
+                    },
+                    {
+                      "name": "matched_trade_count",
+                      "expression": "`matched_trade_count`"
+                    },
+                    {
+                      "name": "unmatched_trade_count",
+                      "expression": "`unmatched_trade_count`"
+                    },
+                    {
+                      "name": "unmatched_rate_pct_label",
+                      "expression": "`unmatched_rate_pct_label`"
+                    },
+                    {
+                      "name": "avg_prevailing_spread_label",
+                      "expression": "`avg_prevailing_spread_label`"
+                    },
+                    {
+                      "name": "avg_relative_spread_bps_label",
+                      "expression": "`avg_relative_spread_bps_label`"
+                    },
+                    {
+                      "name": "avg_absolute_midpoint_deviation_label",
+                      "expression": "`avg_absolute_midpoint_deviation_label`"
+                    },
+                    {
+                      "name": "avg_absolute_midpoint_deviation_bps_label",
+                      "expression": "`avg_absolute_midpoint_deviation_bps_label`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "frame": {
+                "title": "Report-time averages  ·  absolute midpoint deviations",
+                "showTitle": true
+              },
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "ticker",
+                    "displayName": "Ticker"
+                  },
+                  {
+                    "fieldName": "matched_trade_count",
+                    "displayName": "Matched"
+                  },
+                  {
+                    "fieldName": "unmatched_trade_count",
+                    "displayName": "Unmatched"
+                  },
+                  {
+                    "fieldName": "unmatched_rate_pct_label",
+                    "displayName": "Unmatched (%)"
+                  },
+                  {
+                    "fieldName": "avg_prevailing_spread_label",
+                    "displayName": "Spread ($)"
+                  },
+                  {
+                    "fieldName": "avg_relative_spread_bps_label",
+                    "displayName": "Spread (bp)"
+                  },
+                  {
+                    "fieldName": "avg_absolute_midpoint_deviation_label",
+                    "displayName": "Deviation ($)"
+                  },
+                  {
+                    "fieldName": "avg_absolute_midpoint_deviation_bps_label",
+                    "displayName": "Deviation (bp)"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 12,
+            "width": 12,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "classes",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "prices",
+                  "fields": [
+                    {
+                      "name": "price_class",
+                      "expression": "`price_class`"
+                    },
+                    {
+                      "name": "pct_label",
+                      "expression": "`pct_label`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "frame": {
+                "title": "Matched price distribution",
+                "showTitle": true
+              },
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "price_class",
+                    "displayName": "Price class"
+                  },
+                  {
+                    "fieldName": "pct_label",
+                    "displayName": "Matched (%)"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 16,
+            "width": 5,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "breakdown",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ranges",
+                  "fields": [
+                    {
+                      "name": "band",
+                      "expression": "`band`"
+                    },
+                    {
+                      "name": "trade_count",
+                      "expression": "`trade_count`"
+                    },
+                    {
+                      "name": "trading_volume",
+                      "expression": "`trading_volume`"
+                    },
+                    {
+                      "name": "avg_trade_size_label",
+                      "expression": "`avg_trade_size_label`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "frame": {
+                "title": "Populated spread ranges",
+                "showTitle": true
+              },
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "band",
+                    "displayName": "Spread (bp)"
+                  },
+                  {
+                    "fieldName": "trade_count",
+                    "displayName": "Trades"
+                  },
+                  {
+                    "fieldName": "trading_volume",
+                    "displayName": "Shares"
+                  },
+                  {
+                    "fieldName": "avg_trade_size_label",
+                    "displayName": "Avg shares"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 5,
+            "y": 16,
+            "width": 7,
+            "height": 6
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "canvasBackgroundColor": {
+        "light": "#F1F5F7",
+        "dark": "#111C25"
+      },
+      "widgetBackgroundColor": {
+        "light": "#FFFFFF",
+        "dark": "#192B36"
+      },
+      "fontColor": {
+        "light": "#142E43",
+        "dark": "#E6F3F5"
+      },
+      "selectionColor": {
+        "light": "#006D74",
+        "dark": "#69D9CC"
+      },
+      "visualizationColors": [
+        "#087F82",
+        "#3969AC",
+        "#E69438",
+        "#76569A",
+        "#B54D66",
+        "#6B8899"
+      ],
+      "widgetHeaderAlignment": "LEFT"
+    }
+  }
+}
