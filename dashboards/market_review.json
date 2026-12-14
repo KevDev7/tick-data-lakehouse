@@ -25,7 +25,7 @@
               "dataType": "STRING",
               "values": [
                 {
-                  "value": "2026-12-02"
+                  "value": "2026-12-03"
                 }
               ]
             }
@@ -57,7 +57,7 @@
               "dataType": "STRING",
               "values": [
                 {
-                  "value": "2026-12-02"
+                  "value": "2026-12-03"
                 }
               ]
             }
@@ -110,7 +110,7 @@
               "dataType": "STRING",
               "values": [
                 {
-                  "value": "2026-12-02"
+                  "value": "2026-12-03"
                 }
               ]
             }
@@ -159,7 +159,7 @@
               "dataType": "STRING",
               "values": [
                 {
-                  "value": "2026-12-02"
+                  "value": "2026-12-03"
                 }
               ]
             }
@@ -206,7 +206,7 @@
               "dataType": "STRING",
               "values": [
                 {
-                  "value": "2026-12-02"
+                  "value": "2026-12-03"
                 }
               ]
             }
@@ -252,7 +252,7 @@
               "dataType": "STRING",
               "values": [
                 {
-                  "value": "2026-12-02"
+                  "value": "2026-12-03"
                 }
               ]
             }
@@ -278,7 +278,7 @@
               "dataType": "STRING",
               "values": [
                 {
-                  "value": "2026-12-02"
+                  "value": "2026-12-03"
                 }
               ]
             }
@@ -293,7 +293,7 @@
       "displayName": "Available Gold sessions",
       "queryLines": [
         "SELECT DISTINCT cast(trading_date AS STRING) AS session_day FROM daily_market_metrics\n",
-        "WHERE trading_date IN (DATE '2026-11-30', DATE '2026-12-01', DATE '2026-12-02') ORDER BY session_day DESC"
+        "WHERE trading_date IN (DATE '2026-11-30', DATE '2026-12-01', DATE '2026-12-02', DATE '2026-12-03') ORDER BY session_day DESC"
       ],
       "catalog": "tick_data_lakehouse",
       "schema": "sdp_gold"
@@ -311,7 +311,7 @@
               "lines": [
                 "## Daily Market Overview\n",
                 "\n",
-                "09:30–16:00 ET  ·  Gold refreshed 13 Dec 2026 at 22:29 ET"
+                "09:30–16:00 ET  ·  Gold refreshed 13 Dec 2026 at 23:11 ET"
               ]
             }
           },
@@ -379,7 +379,7 @@
                     "dataType": "STRING",
                     "values": [
                       {
-                        "value": "2026-12-02"
+                        "value": "2026-12-03"
                       }
                     ]
                   }
@@ -843,7 +843,7 @@
               "lines": [
                 "## Intraday Liquidity Analysis\n",
                 "\n",
-                "09:30–16:00 ET  ·  Gold refreshed 13 Dec 2026 at 22:29 ET"
+                "09:30–16:00 ET  ·  Gold refreshed 13 Dec 2026 at 23:11 ET"
               ]
             }
           },
@@ -928,7 +928,7 @@
                     "dataType": "STRING",
                     "values": [
                       {
-                        "value": "2026-12-02"
+                        "value": "2026-12-03"
                       }
                     ]
                   }
@@ -1446,7 +1446,7 @@
               "lines": [
                 "## Trade-Quote Analysis\n",
                 "\n",
-                "09:30–16:00 ET  ·  Gold refreshed 13 Dec 2026 at 22:29 ET"
+                "09:30–16:00 ET  ·  Gold refreshed 13 Dec 2026 at 23:11 ET"
               ]
             }
           },
@@ -1565,7 +1565,7 @@
                     "dataType": "STRING",
                     "values": [
                       {
-                        "value": "2026-12-02"
+                        "value": "2026-12-03"
                       }
                     ]
                   }
