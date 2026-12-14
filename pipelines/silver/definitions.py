@@ -1,4 +1,4 @@
-"""V1 Silver staging only. Add alongside the existing Bronze source file."""
+"""V1 Silver staging and intermediate materialized views."""
 
 import sys
 
@@ -12,6 +12,7 @@ if root not in sys.path:
     sys.path.append(root)
 
 from bronze.source_manifest import DATE, OBJECTS, VERSIONS  # noqa: E402
+from silver.intermediate import quote_intervals, trades_with_quotes  # noqa: E402
 from silver.staging import stage_quotes, stage_trades  # noqa: E402
 
 
@@ -40,3 +41,16 @@ def stg_trades():
 @dp.materialized_view(name="tick_data_lakehouse.sdp_silver.stg_quotes")
 def stg_quotes():
     return stage_quotes(approved("quotes"), repeated_keys=None)
+
+
+@dp.materialized_view(name="tick_data_lakehouse.sdp_silver.int_quote_intervals")
+def int_quote_intervals():
+    return quote_intervals(spark.read.table("tick_data_lakehouse.sdp_silver.stg_quotes"))
+
+
+@dp.materialized_view(name="tick_data_lakehouse.sdp_silver.int_trades_with_quotes")
+def int_trades_with_quotes():
+    return trades_with_quotes(
+        spark.read.table("tick_data_lakehouse.sdp_silver.stg_trades"),
+        spark.read.table("tick_data_lakehouse.sdp_silver.int_quote_intervals"),
+    )
