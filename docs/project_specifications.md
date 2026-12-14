@@ -548,6 +548,8 @@ Automate dependencies, input readiness, validation, retries, recovery, backfills
 
 ### Phase 11 — Classic PySpark implementation
 
+The [V2 compute configuration](v2_compute.json) captures the Databricks UI selections from December 14, 2026 for the two-worker baseline. Leave environment variables empty. Before benchmarking, record the resolved runtime build, access mode and effective Spark settings alongside the run results. This snapshot documents the requested settings only.
+
 The owner writes and runs the notebooks with step-by-step guidance. Begin with one trading date when ready. Review each transformation and execution plan together, then inspect Spark UI stages, tasks, shuffle, spill and costs before tuning. Compute provisioning, execution and independent implementation require separate direction.
 
 Reproduce all ten materialized datasets on classic compute with equivalent reference rules, input revisions and dashboard semantics. Either use equivalent ingestion or explicitly document and measure a batch manifest alternative. Use the applicable data and correctness checks from Phases 1–9. Compare against the four accepted V1 sessions where coverage overlaps.
@@ -556,7 +558,7 @@ Reproduce all ten materialized datasets on classic compute with equivalent refer
 
 ### Phase 12 — Benchmark and optimize
 
-Use recorded V1 results as the managed reference and establish V2 before tuning. Compare like-for-like daily runs and backfills separately. Identify differences in work performed, including historical recomputation. Do not infer an unmeasured V1 backfill result. Start classic tests with one and two workers. Hold driver and worker types, runtime, Photon, Adaptive Query Execution (AQE), input dates and materialization constant for worker-count comparisons. Test further sizes only as warranted.
+Use recorded V1 results as the managed reference and establish V2 before tuning. Compare like-for-like daily runs and backfills separately. Identify differences in work performed, including historical recomputation. Do not infer an unmeasured V1 backfill result. Use two fixed workers for the full-scale classic baseline. One worker is optional for small development tests. Additional full-scale worker-count experiments require separate approval.
 
 For optimization comparisons, keep worker count and input revisions fixed. Document V2 defaults, including optimizations already active. Record the version in `pipeline_variant` and the actual settings for each run.
 

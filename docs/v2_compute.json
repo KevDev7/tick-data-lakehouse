@@ -1,0 +1,25 @@
+{
+  "data_security_mode": "DATA_SECURITY_MODE_AUTO",
+  "cluster_name": "tick-data-pyspark-v2",
+  "kind": "CLASSIC_PREVIEW",
+  "spark_conf": {
+    "spark.databricks.optimizer.adaptive.enabled": "false",
+    "spark.sql.adaptive.enabled": "false",
+    "spark.sql.adaptive.skewJoin.enabled": "false",
+    "spark.sql.adaptive.coalescePartitions.enabled": "false",
+    "spark.sql.adaptive.streaming.stateless.enabled": "false",
+    "spark.sql.autoBroadcastJoinThreshold": "-1",
+    "spark.sql.shuffle.partitions": "200"
+  },
+  "aws_attributes": {
+    "zone_id": "auto",
+    "availability": "ON_DEMAND"
+  },
+  "runtime_engine": "PHOTON",
+  "spark_version": "18.x-scala2.13",
+  "node_type_id": "m5d.2xlarge",
+  "driver_node_type_id": "m5d.xlarge",
+  "autotermination_minutes": 10,
+  "is_single_node": false,
+  "num_workers": 2
+}
