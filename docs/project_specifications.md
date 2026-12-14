@@ -62,12 +62,14 @@ Benchmark **five versions** across **two implementations**. V1 remains the accep
 
 Only V2 has a classic notebook folder today. When each phase begins, copy the relevant notebooks from V2 for V3 and V4, then from V3 for V5. Apply the same automatic settings in V4 and V5.
 
-#### Classic notebook isolation
+#### Classic notebooks and shared outputs
 
 - Each folder owns its `00_configuration.ipynb`. Use [V2 configuration](../pyspark/v2_baseline/00_configuration.ipynb) with [V2 compute settings](v2_compute.json). When creating another version, set its own `PIPELINE_VARIANT` (`v2` through `v5`) and verify the effective compute settings before running. Keep Photon on throughout. Use fixed shuffle sizing for V2 and V3, with 200 as the baseline. Reserve AQE, automatic broadcast joins, skew handling, coalescing and automatic shuffle sizing for V4 and V5. Tune V3 only against measured bottlenecks.
-- Prefix physical output names in the existing `pyspark_bronze`, `pyspark_silver` and `pyspark_gold` schemas, for example `tick_data_lakehouse.pyspark_silver.v2_stg_trades`. Keep the ten logical names, grains and column definitions unchanged. Each version writes only its own outputs.
-- Streams use `/Volumes/tick_data_lakehouse/pyspark_bronze/checkpoints/<variant>/<feed>/<trading_date>`. Reuse a checkpoint only for retries of the same stream and target. Verify the volume before first use.
-- Share immutable source objects and the manifest. For a stage comparison, read the same accepted upstream Delta snapshot by version, record the input table and version, and write only the stage under test. Keep those inputs read-only. Include all ten datasets and independent ingestion in full pipeline comparisons. Report stage timings separately from end-to-end costs.
+- V2–V5 share one set of ten tables in `pyspark_bronze`, `pyspark_silver` and `pyspark_gold`, for example `tick_data_lakehouse.pyspark_silver.stg_trades`. Keep V1 in its separate SDP schemas. Record the variant in run notes, never in the destination or checkpoint name.
+- Use `/Volumes/tick_data_lakehouse/pyspark_bronze/checkpoints/<feed>/<trading_date>` across classic variants. Run one writer at a time. Reuse accepted Bronze data when switching variants. Never reset a checkpoint to benchmark ingestion. Before changing streaming settings, check compatibility with the existing checkpoint.
+- For November 30, allow a first load when the target and checkpoint are absent or a replay when both exist with checkpoint metadata. Investigate inconsistent or legacy versioned state before writing. This existence check cannot detect a replaced or truncated table. Before adding another date, adapt the check to distinguish a new date in an existing table from a lost checkpoint.
+- Before [classic Bronze](../pyspark/v2_baseline/01_bronze.ipynb), run the [two-row fixture](../pyspark/v2_baseline/01_bronze_fixture.ipynb) manually to check volume access, a managed Delta write and unchanged replay. The fixture uses synthetic data only. In the Bronze notebook, set widget execution to **Do Nothing** before entering the run UUID. Use `--trading-date 2026-11-30` with the local metadata checker before and after the approved load. Omitting the flag checks the entire approved manifest.
+- For comparable stage tests, pin the same upstream Delta versions. Record input and output versions, variant, metrics and validation evidence before the next variant replaces a shared output date. Separate timings for reused inputs or no-op replays from fresh end-to-end processing.
 
 ### Delivery and service levels
 

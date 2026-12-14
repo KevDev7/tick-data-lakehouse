@@ -7,7 +7,7 @@
 From the repository root on your computer, with Python 3.12 and AWS CLI v2 authenticated for S3 HeadObject with checksums, run the following immediately before each manual update.
 
 ```sh
-.venv-tick-connect/bin/python -B scripts/check_bronze_sources.py before
+.venv-tick-connect/bin/python -B scripts/check_bronze_sources.py before --trading-date 2026-11-30
 ```
 
 Save the output. Both objects must match. Copy just the generated UUID for the UI. If either check fails, stop and investigate. Never replace a manifest entry just to pass the check. Use a fresh UUID for each new manual attempt and the same UUID for both feeds of that attempt.
@@ -40,7 +40,7 @@ The root makes `bronze_reader.py` and `source_manifest.py` importable. Leave the
 3. Immediately after the attempt, including a partial failure, repeat the metadata check and save the output.
 
 ```sh
-.venv-tick-connect/bin/python -B scripts/check_bronze_sources.py after
+.venv-tick-connect/bin/python -B scripts/check_bronze_sources.py after --trading-date 2026-11-30
 ```
 
 4. Block acceptance on any mismatch. Spark checks path, size and modification time against the manifest during ingestion. The pre/post checks additionally compare ETag and composite checksum. They cannot recover overwritten objects. Leave originals unchanged.

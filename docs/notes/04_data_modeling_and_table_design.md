@@ -4,7 +4,7 @@
 
 **Grain** answers what one row represents. A **key** identifies that row. A composite key uses multiple columns. Verify source identifiers before relying on them for deduplication.
 
-The catalog `tick_data_lakehouse` contains three schemas per implementation. V1 uses the SDP schemas. V2–V5 share the classic PySpark schemas. Prefix physical output names with the version, such as `v2_stg_quotes`. The tables below use logical names. Initially materialize all ten datasets in each implementation to inspect and reconcile each stage.
+The catalog `tick_data_lakehouse` contains three schemas per implementation. V1 uses the SDP schemas. V2–V5 share one set of ten tables in the classic PySpark schemas, using the logical names below. Reuse each feed and date checkpoint across versions. Record the variant and Delta versions with each benchmark before replacing any shared output.
 
 ## Bronze — source events
 

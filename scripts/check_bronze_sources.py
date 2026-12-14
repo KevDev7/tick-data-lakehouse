@@ -34,8 +34,14 @@ def verify(feed, head, day):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("stage", choices=["before", "after"])
+    parser.add_argument(
+        "--trading-date", choices=sorted(SOURCES),
+        help="Check one approved pair in YYYY-MM-DD format. Default: all approved dates.",
+    )
     args = parser.parse_args()
-    for day, (objects, _) in SOURCES.items():
+    days = [args.trading_date] if args.trading_date else sorted(SOURCES)
+    for day in days:
+        objects, _ = SOURCES[day]
         for feed, obj in objects.items():
             uri = urlsplit(obj["path"])
             raw = subprocess.check_output(
@@ -57,7 +63,7 @@ def main():
                 ]
             )
             print(day, feed, verify(feed, json.loads(raw), day))
-    print("All approved revisions verified", datetime.now(timezone.utc).isoformat())
+    print("Verified dates", ", ".join(days), datetime.now(timezone.utc).isoformat())
     if args.stage == "before":
         print("tick.ingestion_run_id =", uuid.uuid4())
 
