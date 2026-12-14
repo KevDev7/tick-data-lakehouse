@@ -6,14 +6,31 @@
       "queryLines": [
         "SELECT ticker, trade_count, trading_volume, dollar_volume, vwap,\n",
         "       avg_spread, avg_relative_spread_bps, avg_bid_size, avg_ask_size, valid_quote_coverage_pct, valid_quote_duration_ns, session_duration_ns,\n",
-        "       coalesce(cast(volume_change_pct AS STRING), 'N/A') AS volume_change,\n",
-        "       coalesce(cast(relative_spread_change_bps AS STRING), 'N/A') AS spread_change,\n",
+        "       coalesce(format_number(volume_change_pct, 4), 'N/A') AS volume_change,\n",
+        "       coalesce(format_number(relative_spread_change_bps, 4), 'N/A') AS spread_change,\n",
         "       coalesce(format_number(avg_spread, 6), 'N/A') AS avg_spread_label,\n",
         "       coalesce(format_number(vwap, 6), 'N/A') AS vwap_label,\n",
         "       coalesce(format_number(avg_bid_size, 2), 'N/A') AS avg_bid_size_label,\n",
         "       coalesce(format_number(avg_ask_size, 2), 'N/A') AS avg_ask_size_label\n",
-        "FROM daily_market_metrics WHERE trading_date = DATE '2026-11-30'\n",
+        "FROM daily_market_metrics WHERE trading_date = CAST(:session_day AS DATE)\n",
         "ORDER BY dollar_volume DESC, ticker"
+      ],
+      "parameters": [
+        {
+          "displayName": "Trading date",
+          "keyword": "session_day",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "2026-12-01"
+                }
+              ]
+            }
+          }
+        }
       ],
       "columns": [
         {
@@ -28,7 +45,24 @@
       "name": "symbols",
       "displayName": "Ticker list",
       "queryLines": [
-        "SELECT ticker FROM daily_market_metrics WHERE trading_date = DATE '2026-11-30' ORDER BY ticker"
+        "SELECT ticker FROM daily_market_metrics WHERE trading_date = CAST(:session_day AS DATE) ORDER BY ticker"
+      ],
+      "parameters": [
+        {
+          "displayName": "Trading date",
+          "keyword": "session_day",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "2026-12-01"
+                }
+              ]
+            }
+          }
+        }
       ],
       "catalog": "tick_data_lakehouse",
       "schema": "sdp_gold"
@@ -37,8 +71,8 @@
       "name": "minutes",
       "displayName": "One-minute liquidity",
       "queryLines": [
-        "SELECT ticker, date_format(timestampadd(MINUTE, (unix_micros(minute_start) - 1796049000000000L) DIV 60000000L,\n",
-        "       TIMESTAMP_NTZ '2026-11-30 09:30:00'), 'HH:mm') AS minute_et,\n",
+        "SELECT ticker, date_format(convert_timezone(current_timezone(), 'America/New_York',\n",
+        "       cast(minute_start AS TIMESTAMP_NTZ)), 'HH:mm') AS minute_et,\n",
         "       trade_count, trading_volume, dollar_volume, vwap, avg_spread, avg_relative_spread_bps,\n",
         "       avg_bid_size, avg_ask_size, valid_quote_coverage_pct, rolling_volume, 10000D * rolling_volatility AS rolling_volatility,\n",
         "       coalesce(format_number(vwap, 6), 'N/A') AS vwap_label,\n",
@@ -48,7 +82,7 @@
         "       coalesce(format_number(avg_relative_spread_bps, 4), 'N/A') AS avg_relative_spread_bps_label,\n",
         "       coalesce(format_number(rolling_volume, 3), 'N/A') AS rolling_volume_label,\n",
         "       coalesce(format_number(rolling_volatility, 4), 'N/A') AS rolling_volatility_label\n",
-        "FROM intraday_market_metrics WHERE trading_date = DATE '2026-11-30' AND ticker = :symbol\n",
+        "FROM intraday_market_metrics WHERE trading_date = CAST(:session_day AS DATE) AND ticker = :symbol\n",
         "ORDER BY minute_start"
       ],
       "parameters": [
@@ -62,6 +96,21 @@
               "values": [
                 {
                   "value": "NVDA"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "displayName": "Trading date",
+          "keyword": "session_day",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "2026-12-01"
                 }
               ]
             }
@@ -83,7 +132,7 @@
         "       coalesce(format_number(avg_relative_spread_bps, 4), 'N/A') AS avg_relative_spread_bps_label,\n",
         "       coalesce(format_number(avg_absolute_midpoint_deviation, 7), 'N/A') AS avg_absolute_midpoint_deviation_label,\n",
         "       coalesce(format_number(avg_absolute_midpoint_deviation_bps, 4), 'N/A') AS avg_absolute_midpoint_deviation_bps_label\n",
-        "FROM daily_trade_quote_metrics WHERE trading_date = DATE '2026-11-30' AND ticker = :symbol"
+        "FROM daily_trade_quote_metrics WHERE trading_date = CAST(:session_day AS DATE) AND ticker = :symbol"
       ],
       "parameters": [
         {
@@ -96,6 +145,21 @@
               "values": [
                 {
                   "value": "NVDA"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "displayName": "Trading date",
+          "keyword": "session_day",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "2026-12-01"
                 }
               ]
             }
@@ -115,7 +179,7 @@
         "UNPIVOT INCLUDE NULLS (pct FOR price_class IN (\n",
         "  at_bid_pct AS `At bid`, inside_spread_pct AS `Inside spread`, at_ask_pct AS `At ask`,\n",
         "  at_locked_price_pct AS `At locked price`, outside_spread_pct AS `Outside spread`))\n",
-        "WHERE trading_date = DATE '2026-11-30' AND ticker = :symbol"
+        "WHERE trading_date = CAST(:session_day AS DATE) AND ticker = :symbol"
       ],
       "parameters": [
         {
@@ -128,6 +192,21 @@
               "values": [
                 {
                   "value": "NVDA"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "displayName": "Trading date",
+          "keyword": "session_day",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "2026-12-01"
                 }
               ]
             }
@@ -145,7 +224,7 @@
         "       WHEN 4 THEN '10–<20' WHEN 5 THEN '20+' END AS band,\n",
         "       trade_count, trading_volume, avg_trade_size,\n",
         "       coalesce(format_number(avg_trade_size, 4), 'N/A') AS avg_trade_size_label\n",
-        "FROM daily_spread_range_metrics WHERE trading_date = DATE '2026-11-30' AND ticker = :symbol\n",
+        "FROM daily_spread_range_metrics WHERE trading_date = CAST(:session_day AS DATE) AND ticker = :symbol\n",
         "ORDER BY spread_range_sort"
       ],
       "parameters": [
@@ -163,7 +242,58 @@
               ]
             }
           }
+        },
+        {
+          "displayName": "Trading date",
+          "keyword": "session_day",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "2026-12-01"
+                }
+              ]
+            }
+          }
         }
+      ],
+      "catalog": "tick_data_lakehouse",
+      "schema": "sdp_gold"
+    },
+    {
+      "name": "matching_symbols",
+      "displayName": "Comparison tickers",
+      "queryLines": [
+        "SELECT ticker FROM daily_market_metrics WHERE trading_date = CAST(:session_day AS DATE) ORDER BY ticker"
+      ],
+      "parameters": [
+        {
+          "displayName": "Trading date",
+          "keyword": "session_day",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "2026-12-01"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "catalog": "tick_data_lakehouse",
+      "schema": "sdp_gold"
+    },
+    {
+      "name": "sessions",
+      "displayName": "Available Gold sessions",
+      "queryLines": [
+        "SELECT DISTINCT cast(trading_date AS STRING) AS session_day FROM daily_market_metrics\n",
+        "WHERE trading_date IN (DATE '2026-11-30', DATE '2026-12-01') ORDER BY session_day DESC"
       ],
       "catalog": "tick_data_lakehouse",
       "schema": "sdp_gold"
@@ -181,14 +311,86 @@
               "lines": [
                 "## Daily Market Overview\n",
                 "\n",
-                "**30 Nov 2026**  ·  09:30–16:00 ET  ·  Gold refreshed 13 Dec 2026 at 21:01 ET"
+                "09:30–16:00 ET  ·  Gold refreshed 13 Dec 2026 at 21:46 ET"
               ]
             }
           },
           "position": {
             "x": 0,
             "y": 0,
-            "width": 9,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "daily_session",
+            "queries": [
+              {
+                "name": "dates",
+                "query": {
+                  "datasetName": "sessions",
+                  "fields": [
+                    {
+                      "name": "session_day",
+                      "expression": "`session_day`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "market_date",
+                "query": {
+                  "datasetName": "market",
+                  "parameters": [
+                    {
+                      "name": "session_day",
+                      "keyword": "session_day"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-single-select",
+              "frame": {
+                "title": "Trading date",
+                "showTitle": true
+              },
+              "encodings": {
+                "fields": [
+                  {
+                    "queryName": "dates",
+                    "fieldName": "session_day",
+                    "displayName": "Trading date"
+                  },
+                  {
+                    "queryName": "market_date",
+                    "parameterName": "session_day"
+                  }
+                ]
+              },
+              "selection": {
+                "defaultSelection": {
+                  "values": {
+                    "dataType": "STRING",
+                    "values": [
+                      {
+                        "value": "2026-12-01"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 0,
+            "width": 3,
             "height": 2
           }
         },
@@ -240,7 +442,7 @@
             "name": "daily_note",
             "multilineTextboxSpec": {
               "lines": [
-                "Select tickers to compare. Both daily changes are N/A because no prior session is loaded. N/A or null means unavailable."
+                "Changes compare Dec 1 with Nov 30. N/A means no prior session, zero prior volume or a missing observation."
               ]
             }
           },
@@ -641,14 +843,103 @@
               "lines": [
                 "## Intraday Liquidity Analysis\n",
                 "\n",
-                "**30 Nov 2026**  ·  09:30–16:00 ET  ·  Gold refreshed 13 Dec 2026 at 21:01 ET"
+                "09:30–16:00 ET  ·  Gold refreshed 13 Dec 2026 at 21:46 ET"
               ]
             }
           },
           "position": {
             "x": 0,
             "y": 0,
-            "width": 9,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "intraday_session",
+            "queries": [
+              {
+                "name": "dates",
+                "query": {
+                  "datasetName": "sessions",
+                  "fields": [
+                    {
+                      "name": "session_day",
+                      "expression": "`session_day`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "symbols_date",
+                "query": {
+                  "datasetName": "symbols",
+                  "parameters": [
+                    {
+                      "name": "session_day",
+                      "keyword": "session_day"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "minutes_date",
+                "query": {
+                  "datasetName": "minutes",
+                  "parameters": [
+                    {
+                      "name": "session_day",
+                      "keyword": "session_day"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-single-select",
+              "frame": {
+                "title": "Trading date",
+                "showTitle": true
+              },
+              "encodings": {
+                "fields": [
+                  {
+                    "queryName": "dates",
+                    "fieldName": "session_day",
+                    "displayName": "Trading date"
+                  },
+                  {
+                    "queryName": "symbols_date",
+                    "parameterName": "session_day"
+                  },
+                  {
+                    "queryName": "minutes_date",
+                    "parameterName": "session_day"
+                  }
+                ]
+              },
+              "selection": {
+                "defaultSelection": {
+                  "values": {
+                    "dataType": "STRING",
+                    "values": [
+                      {
+                        "value": "2026-12-01"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 0,
+            "width": 3,
             "height": 2
           }
         },
@@ -1155,14 +1446,137 @@
               "lines": [
                 "## Trade-Quote Analysis\n",
                 "\n",
-                "**30 Nov 2026**  ·  09:30–16:00 ET  ·  Gold refreshed 13 Dec 2026 at 21:01 ET"
+                "09:30–16:00 ET  ·  Gold refreshed 13 Dec 2026 at 21:46 ET"
               ]
             }
           },
           "position": {
             "x": 0,
             "y": 0,
-            "width": 9,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "matching_session",
+            "queries": [
+              {
+                "name": "dates",
+                "query": {
+                  "datasetName": "sessions",
+                  "fields": [
+                    {
+                      "name": "session_day",
+                      "expression": "`session_day`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "matching_symbols_date",
+                "query": {
+                  "datasetName": "matching_symbols",
+                  "parameters": [
+                    {
+                      "name": "session_day",
+                      "keyword": "session_day"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "reports_date",
+                "query": {
+                  "datasetName": "reports",
+                  "parameters": [
+                    {
+                      "name": "session_day",
+                      "keyword": "session_day"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "prices_date",
+                "query": {
+                  "datasetName": "prices",
+                  "parameters": [
+                    {
+                      "name": "session_day",
+                      "keyword": "session_day"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "ranges_date",
+                "query": {
+                  "datasetName": "ranges",
+                  "parameters": [
+                    {
+                      "name": "session_day",
+                      "keyword": "session_day"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-single-select",
+              "frame": {
+                "title": "Trading date",
+                "showTitle": true
+              },
+              "encodings": {
+                "fields": [
+                  {
+                    "queryName": "dates",
+                    "fieldName": "session_day",
+                    "displayName": "Trading date"
+                  },
+                  {
+                    "queryName": "matching_symbols_date",
+                    "parameterName": "session_day"
+                  },
+                  {
+                    "queryName": "reports_date",
+                    "parameterName": "session_day"
+                  },
+                  {
+                    "queryName": "prices_date",
+                    "parameterName": "session_day"
+                  },
+                  {
+                    "queryName": "ranges_date",
+                    "parameterName": "session_day"
+                  }
+                ]
+              },
+              "selection": {
+                "defaultSelection": {
+                  "values": {
+                    "dataType": "STRING",
+                    "values": [
+                      {
+                        "value": "2026-12-01"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 0,
+            "width": 3,
             "height": 2
           }
         },
@@ -1173,7 +1587,7 @@
               {
                 "name": "choices",
                 "query": {
-                  "datasetName": "symbols",
+                  "datasetName": "matching_symbols",
                   "fields": [
                     {
                       "name": "ticker",

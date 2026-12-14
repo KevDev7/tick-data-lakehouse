@@ -4,10 +4,10 @@ from databricks.connect import DatabricksSession
 from databricks.sdk import WorkspaceClient
 
 PROFILE = "tick-data-lakehouse"
-# See docs/phase_3_bronze_acceptance.md and docs/phase_4_silver_staging_profiling.md.
+# Phase 9B appended December 1 once to each accepted November 30 snapshot.
 SNAPSHOTS = {
-    "trades": ("dec6aa6a-c707-49db-bdf6-3ee5ec402d57", 2),
-    "quotes": ("59a290ab-5399-4d07-a9f2-31307334d245", 2),
+    "trades": ("dec6aa6a-c707-49db-bdf6-3ee5ec402d57", 3),
+    "quotes": ("59a290ab-5399-4d07-a9f2-31307334d245", 3),
 }
 
 
@@ -22,7 +22,7 @@ def check(w, spark):
             raise RuntimeError(
                 f"{feed} changed. Recheck source revisions and event keys before staging."
             )
-        print(feed, "matches Phase 4 snapshot", actual)
+        print(feed, "matches Phase 9B snapshot", actual)
 
 
 if __name__ == "__main__":
