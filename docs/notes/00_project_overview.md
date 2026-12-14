@@ -41,11 +41,11 @@ The same quote intervals support two different questions. How long was each spre
 | --- | --- |
 | Source | Massive U.S. stocks SIP flat files in Amazon S3, `us-east-1`. One trades file and one quotes file per session. |
 | Stored dates | November 30 through December 4, 2026. Five sessions, ten compressed CSV files, approximately 65 GB compressed. |
-| Initial development | Only November 30, approximately 13.1 GB compressed. Select the two exact objects below. Introduce the other dates in Phase 9. |
+| V1 coverage | November 30 through December 3, 2026. Four sessions, eight objects. The first pair below was used for layer-by-layer development. |
 | Processing | Daily triggered batch delivery. Read compressed originals remotely on Databricks. Keep originals unchanged. No local dataset download, uncompressed staging copy or separate Parquet conversion pass. |
 | Storage | Unity Catalog `tick_data_lakehouse`, read-only external location `tick_data_source`. Each implementation has its own Bronze, Silver and Gold schemas, six schemas total. |
-| First implementation | Serverless Lakeflow Spark Declarative Pipelines (SDP). Trigger Auto Loader ingestion into Bronze Delta streaming tables. Evaluate materialized views for Silver and Gold and verify refresh behavior. |
-| Second implementation | Traditional PySpark on classic compute, orchestrated with Lakeflow Jobs. Use equivalent inputs, business logic, schemas and outputs. |
+| First implementation | Serverless Lakeflow Spark Declarative Pipelines (SDP) with Photon. Auto Loader feeds two Bronze Delta streaming tables and eight downstream materialized views. V1 ended without orchestration. |
+| Second implementation | Owner-authored PySpark notebooks on classic Databricks compute. Use equivalent inputs, business logic, schemas and outputs. Lakeflow Jobs is a later learning topic. |
 | Baseline | Initially materialize all ten business datasets in each implementation for inspection, validation and fair comparison. Reference and operational data are additional. |
 
 Initial source root and relative keys, with no wildcard expansion:
@@ -71,7 +71,7 @@ All four configurations are in scope. Select specific techniques and feature tog
 
 ## Development roadmap
 
-Work manually on November 30 through Phase 8. Use accepted Bronze data for later profiling to avoid repeated decompression. These are planned steps. See the [acceptance criteria](../project_specifications.md#7-development-and-acceptance) before moving between phases.
+[V1 closed after December 3](../v1_summary.md). Phases 1–9 describe the accepted work. The owner will develop the V2 notebooks with step-by-step guidance.
 
 | Phase | What to establish |
 | --- | --- |
@@ -83,10 +83,10 @@ Work manually on November 30 through Phase 8. Use accepted Bronze data for later
 | 6 · Profile for matching | Investigate ties, quote age, session edges and interval join feasibility. |
 | 7 · Silver intermediate | Build intervals and retain one row per comparison-eligible trade. |
 | 8 · Gold | Validate minute gaps and windows, then reconcile all four Gold datasets. |
-| 9 · Dashboard and incremental loads | Add December 1–4, compare replays and test revised inputs. |
-| 10 · Orchestration | Automate dependencies, validation, recovery, audit and publication. |
+| 9 · Dashboard and incremental loads | Accepted through December 3. December 4 and replacement testing are deferred. |
+| 10 · Orchestration | Skipped for SDP. No automated publication or recovery was tested. |
 | 11 · Classic implementation | Reproduce all ten datasets and verify equivalent business outputs. |
-| 12 · Benchmarking | Compare V1–V4 for correctness, cost and time under controlled conditions. |
+| 12 · Benchmarking | Use recorded V1 evidence and measure classic configurations under comparable conditions. |
 
 For the decisions still awaiting evidence, see [open decisions](../project_specifications.md#5-open-decisions) and [deferred enhancements](../project_specifications.md#6-deferred-enhancements).
 

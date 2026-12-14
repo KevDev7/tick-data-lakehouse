@@ -9,12 +9,12 @@ Follow one session from the pair of source files to the four Gold tables. Use th
 1. Select the date and confirm both expected objects. Derive `trading_date` from the source filename and verify it against the requested date and path.
 2. Read gzip CSV directly with headers, explicit string fields and quote-aware parsing. Preserve field order, original text, empty-field semantics, all source rows and all sessions. Apply no business filtering or event deduplication.
 3. Capture path, source revision, ingestion run, date and ingestion time. Retain `_rescued_data` for unexpected fields and schema mismatches. Separately account for malformed CSV, schema drift, later cast failures and business exclusions. String ingestion alone cannot validate numeric contents.
-4. Track ingested files so an unchanged replay does not duplicate rows. Distinguish an identical replay from a new revision at the same path. Checkpoint state alone cannot establish revision identity. Design that distinction before ingestion and test full replacement handling before orchestration.
+4. Track ingested files so an unchanged replay does not duplicate rows. Distinguish an identical replay from a new revision at the same path. Checkpoint state alone cannot establish revision identity. Design that distinction before ingestion and defer replacement testing beyond V1.
 5. Establish source counts from independent baselines or trustworthy control totals where available. Capture ingestion counts without routinely decompressing each input a second time just to count it.
 
 ### November 30 reconciliation
 
-Use the [independent November 30 baseline](../nov30-exploration.md) for the profiled source revisions. Compare counts, ticker coverage, nulls and sample values. Rerun unchanged inputs and repeat the checks.
+Use the [independent November 30 baseline](../nov30-exploration.md) for the profiled source revisions. Compare counts, ticker coverage, nulls and sample values. The [unchanged replay](../phase_3_bronze_acceptance.md) added zero rows.
 
 | Check | Trades | Quotes |
 | --- | ---: | ---: |
@@ -36,8 +36,8 @@ Use the [independent November 30 baseline](../nov30-exploration.md) for the prof
 
 Build `int_quote_intervals` once for both liquidity and trade matching.
 
-1. Order quote updates by ticker, source trading date and original SIP nanoseconds, resolving ties only where ordering evidence supports it. Include orderable invalid updates before determining the next update.
-2. Form nonoverlapping intervals `[start, end)`. Each new update ends the prior state, including when the new state is invalid. Bound intervals by the applicable session, close the last active state no later than session close, and keep the original timestamp for age. Resolve the opening state and ties in Phase 6.
+1. Begin uncovered at the session open. Never carry in pre-market state or backfill from a future quote. Order all in-session updates, including invalid ones, within trading date and ticker by original BIGINT SIP nanoseconds then verified ascending quote sequence. At a tied instant the highest sequence sets the following state. Block acceptance on unresolved sequencing.
+2. End each state at the next update or the session close for the final state. Keep only positive intervals `[start, end)` after determining the next update. Invalid states interrupt coverage until a new eligible update. Respect explicit invalidations during interruptions. Never infer halts or expiry from silence alone. Without regular updates the entire session is uncovered.
 3. Calculate `spread = ask − bid`, `midpoint = (ask + bid) / 2` and `relative_spread_bps = 10,000 × spread / midpoint` for usable quotes. Undefined calculations return `NULL`.
 4. Store effective intervals. For each intersecting minute, compute `overlap_ns = max(0, min(end, minute_end) − max(start, minute_start))` using nanosecond boundaries. Splitting a quote into permanently stored minute rows is unnecessary.
 5. Sum eligible overlaps for valid duration. For each measure `x`, calculate `sum(x × eligible overlap_ns) / sum(eligible overlap_ns)`. Weight quote-level relative spreads directly. Invalid and uncovered periods contribute no weight. Keep their absence visible through coverage.
@@ -46,7 +46,7 @@ Build `int_quote_intervals` once for both liquidity and trade matching.
 
 ## Attach one quote state per trade
 
-Evaluate a left point-in-interval join from comparison-eligible trades to intervals. Require the same ticker and trading date and `quote_start_ns ≤ trade_timestamp_ns < quote_end_ns`. Resolve tied events with reliable ordering evidence or flag the ambiguity. Never fall back through an invalid quote.
+Evaluate a left point-in-interval join from comparison-eligible trades to intervals. Require the same ticker and trading date and `quote_start_ns ≤ trade_timestamp_ns < quote_end_ns`. An exact cross-feed timestamp tie is ambiguous and remains unmatched. Never fall back through an invalid quote.
 
 - Quote age in nanoseconds = trade SIP time − original quote SIP time.
 - Absolute midpoint deviation = `abs(trade_price − quote_midpoint)`.
@@ -65,8 +65,8 @@ Build both trade-quote Gold tables from `int_trades_with_quotes`. Keep ranges at
 
 Generate the grid from the daily ticker union and actual session boundaries. Count eligible trades and sum their sizes and dollar values by minute. Compute `VWAP = dollar_volume / trading_volume`. Divide valid quote duration by the applicable minute duration and multiply by 100 for coverage.
 
-- **Five-minute rolling volume** sums the current minute and four preceding clock minutes within the session. Empty minutes remain present. Resolve initial partial windows in Phase 8.
-- **15-minute rolling VWAP return volatility** uses the sample standard deviation of consecutive one-minute log returns, `ln(VWAP_t / VWAP_previous_minute)`, without annualization. Both observations must be present and positive. Do not bridge gaps or substitute zero returns. The proposed complete-window policy requires 15 valid returns from 16 consecutive prices. Validate coverage in Phase 8.
+- **Five-minute rolling volume** sums the current minute and four preceding clock minutes within the session. Empty minutes remain present. Leave the first four minutes null.
+- **15-minute rolling VWAP return volatility** uses the sample standard deviation of consecutive one-minute log returns, `ln(VWAP_t / VWAP_previous_minute)`, without annualization. Both observations must be present and positive. Do not bridge gaps or substitute zero returns. Require 15 valid returns from 16 consecutive prices.
 - Reset both rolling windows at session boundaries. Do not carry a previous session's values into the open.
 
 For example, if 09:30 through 09:35 have volumes of 100, 50, 0, 0, 200 and 300, the 09:35 five-minute sum is **550**. The 09:30 bucket has left the window.

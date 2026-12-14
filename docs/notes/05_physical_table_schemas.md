@@ -4,13 +4,13 @@
 
 Use the following logical table names within each implementation's three schemas. Each heading defines the grain. Gold grain columns form the required unique key. Event identifiers remain candidates until validated. Both implementations must expose equivalent business schemas. Technical run identifiers and timestamps can differ.
 
-Column groups below share the indicated type. **Decimal precision and scale are proposed**, as are numeric code ranges, integral quote sizes, accumulator storage types and the exact source revision representation. Validate them before use. Test intermediate arithmetic, sums, division and rounding for overflow and loss of precision. Use explicit decimal scales, including enough digits for a half-tick midpoint. Preserve precision through aggregation and round only for presentation.
+The [physical contract](../project_specifications.md#4-physical-schemas) defines the V1 reference for V2. Revalidate ranges and precision for new inputs.
 
 ## How to read the types
 
-- A source size such as `0.882840` stays text in Bronze. The proposed Silver type `DECIMAL(18,6)` reserves six fractional digits, enough for that example. Check all values before fixing the scale.
+- A source size such as `0.882840` stays text in Bronze. The Silver type `DECIMAL(18,6)` reserves six fractional digits, enough for that example. Check all values before fixing the scale.
 - An original SIP timestamp such as `1796029249767148748` stays an integer in Silver. Use the reporting timestamp for display and the nanosecond integer for temporal comparisons.
-- An interval clipped to 09:30 may refer to an earlier quote. Keep `quote_timestamp_ns` for age and `quote_start_ns` for the effective boundary.
+- Start uncovered at 09:30 until the first regular-session quote. Keep `quote_timestamp_ns` for age and `quote_start_ns` for the effective boundary.
 
 ## Bronze — trades and quotes
 
@@ -31,7 +31,7 @@ conditions, indicators, participant_timestamp, sequence_number, sip_timestamp,
 tape, trf_timestamp
 ```
 
-Append to both tables:
+Append seven columns to both tables for **20 trades columns** and **21 quotes columns**.
 
 | Columns | Type | Meaning |
 | --- | --- | --- |
@@ -40,6 +40,7 @@ Append to both tables:
 | `ingestion_run_id` | STRING | Ingestion attempt that produced the row |
 | `ingested_at` | TIMESTAMP | Ingestion time |
 | `_rescued_data` | STRING | Unexpected fields or schema mismatches where present |
+| `_corrupt_record` | STRING | Original malformed CSV row when detected by the parser |
 
 ## Silver — staging
 
@@ -75,7 +76,7 @@ Both `stg_trades` and `stg_quotes` contain the following fields, plus their resp
 | `bid_exchange`, `ask_exchange` | INT |
 | `indicators` | `ARRAY<INT>` |
 | `quote_type` | STRING |
-| `is_two_sided`, `is_eligible` | BOOLEAN |
+| `is_two_sided`, `is_at_band`, `is_eligible` | BOOLEAN |
 
 ## Silver — intermediate
 
@@ -114,7 +115,7 @@ Both `stg_trades` and `stg_quotes` contain the following fields, plus their resp
 
 ## Gold — dashboard tables
 
-All four tables include `ticker STRING` and `trading_date DATE`. All counts use `BIGINT`. See [dashboard definitions](01_business_requirements.md) for units and denominators.
+All four tables include `ticker STRING` and `trading_date DATE`. All counts use `BIGINT`. See [Section 2](../project_specifications.md#2-dashboard) for units and denominators.
 
 **Shared market metrics** in `daily_market_metrics` and `intraday_market_metrics`:
 
@@ -164,7 +165,7 @@ Duration denominators represent the portion of the session in the row, one minut
 
 - **`dim_trading_calendar`** — one row per calendar date. `trading_date DATE`, `is_trading_day BOOLEAN`, `previous_trading_date DATE`, `session_open TIMESTAMP`, `session_close TIMESTAMP`, `session_duration_minutes INT`, `is_early_close BOOLEAN`. Use exchange holidays and session boundaries. Nontrading dates have no active session.
 - **Reference mappings** — versioned files or small tables for the four code families in [the staging rules](02_business_rules_and_data_quality.md). Retain the code, family, meaning, relevant feed or tape, applicable rules and source version. Avoid per-event API lookups.
-- **`pipeline_runs`** — operational audit table introduced during orchestration. Proposed grain is one run attempt per date and implementation. Include `run_id`, `trading_date`, `pipeline_variant`, `status`, source revisions, provider and transfer timestamps, `source_available_at`, `started_at`, `completed_at`, `source_trade_rows`, `source_quote_rows`, `eligible_trade_rows`, `eligible_quote_rows`, `matched_trade_rows`, stage and total durations in seconds, `sla_met` and `business_deadline_met`. Identify the eligibility population behind each count. Associate cost when billing data is available. Collect basic timings from Phase 2 without waiting for this table.
+- **`pipeline_runs`** — proposed audit table for future orchestration. Proposed grain is one run attempt per date and implementation. Include `run_id`, `trading_date`, `pipeline_variant`, `status`, source revisions, provider and transfer timestamps, `source_available_at`, `started_at`, `completed_at`, `source_trade_rows`, `source_quote_rows`, `eligible_trade_rows`, `eligible_quote_rows`, `matched_trade_rows`, stage and total durations in seconds, `sla_met` and `business_deadline_met`. Identify the eligibility population behind each count. Associate cost when billing data is available. Collect basic timings from Phase 2 without waiting for this table.
 
 ---
 

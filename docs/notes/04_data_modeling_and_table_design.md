@@ -26,7 +26,7 @@ The source file revision identifies the input. An ingestion run identifies the a
 
 ### Identifying events
 
-**Candidate identifiers for Phase 4.** None is a proven source primary key.
+**Candidate identifiers within a source revision.** None is a proven source primary key.
 
 | Entity | Candidate columns |
 | --- | --- |
@@ -34,7 +34,7 @@ The source file revision identifies the input. An ingestion run identifies the a
 | Raw trade report | Underlying trade columns plus `sip_timestamp` |
 | Quote event | `trading_date, ticker, sequence_number` |
 
-Test within a defined source revision. Also test trade ID alone and ticker plus sequence in both feeds. The first 100,000 rows of each file contained no exact repeats, but two trade keys repeated with different correction codes and SIP times. The samples covered only 22 trade tickers and seven quote tickers. Full-day uniqueness remains open.
+The [staging profile](../phase_4_silver_staging_profiling.md) found that trade ID alone and ticker plus trade sequence can repeat. Revalidate the keys above for new revisions. Keep correction history distinct from exact duplicates.
 
 ## Gold — dashboard grains
 

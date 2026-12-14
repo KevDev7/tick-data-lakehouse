@@ -48,8 +48,8 @@ Use the calendar's immediately preceding trading date for the same ticker. Never
 
 - Generate the complete minute grid for the daily universe. Each bucket starts at `minute_start` and ends at the next minute or session close, whichever is earlier. A regular full day has 390 minutes.
 - Show count, volume, dollar volume, VWAP, time-weighted absolute and relative spreads, bid and ask sizes, and valid quote coverage using the daily definitions at minute grain. Use actual bucket duration for the coverage denominator.
-- **Five-minute rolling volume** sums the current minute and four preceding clock minutes within the session. Empty minutes remain present. Resolve initial partial windows in Phase 8.
-- **15-minute rolling VWAP return volatility** uses the sample standard deviation of consecutive one-minute log returns, `ln(VWAP_t / VWAP_previous_minute)`, without annualization. Both observations must be present and positive. Do not bridge gaps or substitute zero returns. The proposed complete-window policy requires 15 valid returns from 16 consecutive prices. Validate coverage in Phase 8.
+- **Five-minute rolling volume** sums the current minute and four preceding clock minutes within the session. Empty minutes remain present. Leave the first four minutes null.
+- **15-minute rolling VWAP return volatility** uses the sample standard deviation of consecutive one-minute log returns, `ln(VWAP_t / VWAP_previous_minute)`, without annualization. Both observations must be present and positive. Do not bridge gaps or substitute zero returns. Require 15 valid returns from 16 consecutive prices.
 - Reset both rolling windows at session boundaries. Do not carry a previous session's values into the open.
 
 ## Page 3 — Trade-Quote Analysis

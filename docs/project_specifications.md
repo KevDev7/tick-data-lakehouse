@@ -1,6 +1,6 @@
 # Tick Data Lakehouse project specifications
 
-**Agreed baseline · December 13, 2026 · Phase 9B accepted · Phase 9C through December 2 in review**
+**V1 closed and accepted · December 13, 2026 · V2 notebook development is next**
 
 This document governs the previous-session U.S. equities dashboard and both pipeline implementations. Where earlier planning notes, the README or exploratory examples differ, use this specification. The [November 30 report](nov30-exploration.md) and [profiling notebook](../notebooks/explore_nov30.ipynb) provide evidence for the design. They do not establish pipeline performance or acceptance.
 
@@ -15,7 +15,7 @@ This document governs the previous-session U.S. equities dashboard and both pipe
 | Development order and acceptance criteria | [7. Development and acceptance](#7-development-and-acceptance) |
 | Evidence and documentation | [8. References](#8-references) |
 
-Sections 1–4 govern unless marked provisional or proposed. [Phase 1](phase_1_pre_bronze_validation.md), [Phase 2](phase_2_bronze_results.md), [Phase 3](phase_3_bronze_acceptance.md) and [Phase 4](phase_4_silver_staging_profiling.md) are accepted. [Phase 5 staging](phase_5_staging_results.md) and [Phase 6 profiling](phase_6_silver_intermediate_profiling.md) are accepted for November 30. Phase 7 requires separate approval for full-day execution.
+Sections 1–4 govern unless marked provisional or proposed. The [V1 summary](v1_summary.md) indexes the accepted evidence through December 3. V1 is frozen as the managed reference. The December 4 source pair remains stored and unprocessed. Source replacement testing and further replay experiments are deferred. Skip Phase 10 for V1 and proceed directly to guided classic PySpark development in Phase 11.
 
 ## 1. Requirements
 
@@ -33,11 +33,11 @@ Trading operations analysts at an investment management firm review the previous
 | --- | --- |
 | Source | Massive U.S. stocks SIP flat files in Amazon S3, `us-east-1`. One trades file and one quotes file per session. |
 | Stored dates | November 30 through December 4, 2026. Five sessions, ten compressed CSV files, approximately 65 GB compressed. |
-| Initial development | Only November 30, approximately 13.1 GB compressed. Select the two exact objects below. Introduce the other dates in Phase 9. |
+| V1 coverage | November 30 through December 3, 2026. Four sessions, eight objects. The first pair below was used for layer-by-layer development. |
 | Processing | Daily triggered batch delivery. Read compressed originals remotely on Databricks. Keep originals unchanged. No local dataset download, uncompressed staging copy or separate Parquet conversion pass. |
 | Storage | Unity Catalog `tick_data_lakehouse`, read-only external location `tick_data_source`. Each implementation has its own Bronze, Silver and Gold schemas, six schemas total. |
-| First implementation | Serverless Lakeflow Spark Declarative Pipelines (SDP). Trigger Auto Loader ingestion into Bronze Delta streaming tables. Evaluate materialized views for Silver and Gold and verify refresh behavior. |
-| Second implementation | Traditional PySpark on classic compute, orchestrated with Lakeflow Jobs. Use equivalent inputs, business logic, schemas and outputs. |
+| First implementation | Serverless Lakeflow Spark Declarative Pipelines (SDP) with Photon. Auto Loader feeds two Bronze Delta streaming tables and eight downstream materialized views. V1 ended without orchestration. |
+| Second implementation | Owner-authored PySpark notebooks on classic Databricks compute. Use equivalent inputs, business logic, schemas and outputs. Lakeflow Jobs is a later learning topic. |
 | Baseline | Initially materialize all ten business datasets in each implementation for inspection, validation and fair comparison. Reference and operational data are additional. |
 
 Initial source root and relative keys, with no wildcard expansion:
@@ -132,8 +132,8 @@ A trade may contribute to activity while being ineligible for comparison. Explai
 
 - Confirm both exact keys in Section 1 before ingestion. Derive `trading_date` from the filename and verify the requested date, feed and directory. Restrict discovery to the approved files before reading rows.
 - Use two triggered serverless SDP Auto Loader append flows for November 30, one per feed. Give each flow a stable name and independent SDP-managed checkpoint. Include existing files, set `cloudFiles.allowOverwrites=false` and leave source cleanup disabled.
-- Keep those flows and checkpoints intact. In Phase 9 introduce December 1, 2, 3 and 4 one date at a time using nonoverlapping append flows targeting the same two tables. Expose only the newly approved pair in addition to previously admitted files. Verify each date before admitting the next.
-- An unchanged replay must add zero rows. Detect a same-path replacement separately from checkpoint tracking and hold it for controlled reprocessing. Test replacement handling before orchestration.
+- Preserve stable flow names and checkpoints. V1 added December 1, 2 and 3 one date at a time using nonoverlapping append flows. Verify each pair and all previously admitted revisions. December 4 is outside the accepted run set.
+- An unchanged replay must add zero rows. Detect same-path replacements independently of checkpoints and hold them for controlled reprocessing. The November 30 Bronze replay passed. Controlled replacement testing is deferred.
 
 #### CSV parsing and acceptance
 
@@ -205,7 +205,7 @@ Require a valid ticker and SIP timestamp. Classify price and size state in the o
 | 3 | Locked | Positive bid equals positive ask | Include with zero spread when otherwise eligible |
 | 4 | Normal | Positive bid below positive ask | Include when otherwise eligible |
 
-For continuous liquidity and matching permit absent conditions, 1 or 1 with 82. Exclude 2 (including 2 with 82), 13, 14, 19 and 20. Permit absent indicators, 1 and flagged at-band indicators 5 and 6. Exclude outside-band indicators 2, 3, 4, 7, 8 and 11, including the observed 11,3 combination. Flag other unknown or conflicting combinations for review. Apply the same screen to normal and locked quotes. Retain invalid updates in order so they terminate prior valid state. Preserve extended-hours state in staging only.
+For continuous liquidity and matching permit absent conditions, 1 or 1 with 82. Exclude 2 (including 2 with 82), 13, 14, 19 and 20. Permit absent indicators, 1 and flagged at-band indicators 5 and 6. Exclude outside-band indicators 2, 3, 4, 7, 8 and 11, including the observed 11,3 combination. Flag other unknown or conflicting combinations for review. Apply the same screen to normal and locked quotes. Retain invalid updates in order so they terminate prior valid state. Preserve extended-hours state in staging only. Indicator 12 remains unknown. Flag and exclude affected rows while retaining the state transition. The three December 3 observations also contained 2 or 4.
 
 Track input, duplicate, eligible and excluded row counts by date, feed and applicable population. Preserve all applicable exclusion reasons. Reconcile using distinct rows or a designated primary reason because reason counts can overlap.
 
@@ -253,7 +253,7 @@ Build both trade-quote Gold tables from `int_trades_with_quotes`. Keep ranges at
 
 Use the following logical table names within each implementation's three schemas. Each heading defines the grain. Gold grain columns form the required unique key. Event identifiers remain candidates until validated. Both implementations must expose equivalent business schemas. Technical run identifiers and timestamps can differ.
 
-Column groups below share the indicated type. Staging types are approved for November 30. Revalidate ranges, scale and integral sizes for each new date. Preserve precision through multiplication. Validate downstream division, midpoint and accumulator precision at the relevant phase and round only for presentation.
+Column groups below share the indicated type. V1 used these staging types across all four accepted sessions. Revalidate ranges, scale and integral sizes for each new date. Preserve precision through multiplication. Validate downstream division, midpoint and accumulator precision at the relevant phase and round only for presentation.
 
 The following changes supersede the preliminary column names. They do not add parallel versions of the same measures.
 
@@ -417,17 +417,17 @@ Duration denominators represent the portion of the session in the row, one minut
 
 - **`dim_trading_calendar`** — one row per calendar date. `trading_date DATE`, `is_trading_day BOOLEAN`, `previous_trading_date DATE`, `session_open TIMESTAMP`, `session_close TIMESTAMP`, `session_duration_minutes INT`, `is_early_close BOOLEAN`. Use exchange holidays and session boundaries. Nontrading dates have no active session.
 - **Reference mappings** — versioned files or small tables for the four code families in Section 3.3. Retain the code, family, meaning, relevant feed or tape, applicable rules and source version. Avoid per-event API lookups.
-- **`pipeline_runs`** — operational audit table introduced during orchestration. Proposed grain is one run attempt per date and implementation. Include `run_id`, `trading_date`, `pipeline_variant`, `status`, source revisions, provider and transfer timestamps, `source_available_at`, `started_at`, `completed_at`, `source_trade_rows`, `source_quote_rows`, `eligible_trade_rows`, `eligible_quote_rows`, `matched_trade_rows`, stage and total durations in seconds, `sla_met` and `business_deadline_met`. Identify the eligibility population behind each count. Associate cost when billing data is available. Collect basic timings from Phase 2 without waiting for this table.
+- **`pipeline_runs`** — proposed audit table for future orchestration. Proposed grain is one run attempt per date and implementation. Include `run_id`, `trading_date`, `pipeline_variant`, `status`, source revisions, provider and transfer timestamps, `source_available_at`, `started_at`, `completed_at`, `source_trade_rows`, `source_quote_rows`, `eligible_trade_rows`, `eligible_quote_rows`, `matched_trade_rows`, stage and total durations in seconds, `sla_met` and `business_deadline_met`. Identify the eligibility population behind each count. Associate cost when billing data is available. Collect basic timings from Phase 2 without waiting for this table.
 
 ## 5. Open decisions
 
-These decisions need evidence. Their timing lets later profiling use accepted Bronze Delta data instead of repeatedly scanning gzip originals.
+The execution reports resolve the V1 design questions. The remaining decisions concern future operating conditions and classic compute.
 
 | Resolve by | Evidence needed and decision |
 | --- | --- |
-| Phase 8, before Gold sign-off | Validate spread buckets, minute gaps, rolling warm-up and minimum valid returns. Confirm duration accumulators, weighting across tickers, precision tolerances, handling of unequal sessions and column completeness. |
-| Phase 9 | Recheck actual materialized view maintenance on new input. Both initial Silver builds used complete recomputation. |
-| Phases 9–10 | Define the exact SLA start boundary and stakeholder calendar, revision selection, rerun dependencies, recovery, publication and monitoring thresholds. Validate replacement and incremental behavior before automating it. |
+| Gold, settled for V1 | See [Gold acceptance](phase_8_gold_results.md) for spread ranges, complete rolling windows, precision and aggregation checks. Unequal sessions remain untested. |
+| Incremental behavior, observed | [December 3](phase_9c_december_3_results.md) confirmed eight complete recomputations with zero reported fingerprint changes. |
+| Future operations | Define the SLA start boundary, calendar, recovery, revision selection, publication and monitoring thresholds before claiming production readiness. |
 | Phases 11–12 | Choose classic ingestion strategy, document differences from SDP, verify equivalent work, measure refresh behavior, and select compute and tuning based on results. |
 
 ## 6. Deferred enhancements
@@ -443,7 +443,7 @@ Operational audit storage, automated publication and recovery, monitoring thresh
 
 ## 7. Development and acceptance
 
-Develop manually, one layer at a time. Use November 30 only through Phase 9A. Each phase below states what must be observed or decided before advancing. Where a release check applies before orchestration, perform it manually.
+Phases 1–9 document the V1 build and its acceptance criteria. V1 development has ended. The next learning phase is [Phase 11](#phase-11--classic-pyspark-implementation).
 
 ### Phase 1 — Pre-Bronze validation
 
@@ -457,7 +457,7 @@ Confirm the two input objects, parser behavior, lineage, revision tracking and o
 
 First test the real Auto Loader reader with small isolated fixtures wherever practical. Cover quoted lists, empty fields, literal `NULL`, malformed quotes, missing and extra fields, reordered headers, date isolation and unchanged replay. Record any untested behavior and investigate discrepancies before the full run.
 
-For V1 the assistant may manage the existing pipeline. Obtain approval for costly runs and repeated full-day processing. The owner takes a hands-on role in V2–V4. Keep November 30 isolated and record development timings.
+The first V1 build isolated November 30 and recorded each stage separately. Use the saved reports for comparison. Do not run further paid V1 pipeline updates or validation experiments.
 
 **Accept when** the 20-column trades and 21-column quotes tables are inspectable, source fields are strings, lineage is populated, both revisions match the manifest before and after ingestion, rescued fields and detected malformed rows are accounted for, and only November 30 was ingested.
 
@@ -516,7 +516,7 @@ Resolve Section 5's Gold decisions and materialize all four Gold tables. Check s
 
 ### Phase 9 — Dashboard and multi-day validation
 
-Review each subphase before starting the next.
+The [November 30 dashboard](phase_9a_dashboard.md), [December 1 update](phase_9b_results.md), [December 2 correction](phase_9c_december_2_results.md) and [December 3 experiment](phase_9c_december_3_results.md) are accepted.
 
 #### 9A — November 30 dashboard
 
@@ -530,15 +530,17 @@ Admit December 1 only. Verify both feeds and actual view maintenance strategies 
 
 **Accept when** December 1 reconciles, November 30 remains unchanged, windows reset, and both changes compare with November 30 for the same ticker. Verify missing comparisons and zero divisors remain null.
 
-#### 9C — Remaining dates, replay and replacement
+#### 9C — December 2 and 3 incremental experiments
 
 For this consecutive full-session week, use the prior calendar day as the previous trading session. Outside this sample use the session calendar to handle weekends, holidays and early closes. Keep downstream definitions stable as dates are admitted. Enforce exact revisions at Bronze ingestion and in preflight and acceptance checks.
 
-Introduce December 2–4 individually in chronological order. Reconcile both feeds for each date and verify earlier dates have no duplicate appends before advancing. Test unchanged replays and replacement behavior using controlled revisions without altering original files. Recompute affected dates and dependent comparisons, including the following trading day when necessary.
+**Accepted scope.** Both feeds reconciled for each date. Historical appends were zero, earlier business outputs reconciled with the approved code 27 correction, and day-over-day changes used the immediately preceding session. The December 3 update kept downstream definitions unchanged.
 
-**Accept when** all five dates reconcile, incremental results agree with equivalent reprocessing, and reruns neither lose nor multiply rows. A replacement selects one intended revision per feed and updates dependent metrics. Verify November 30's null changes, subsequent calendar comparisons, session boundary cases and the dashboard's displayed date, labels, coverage and refresh timestamp.
+**Deferred checks.** December 4, further replay comparisons and controlled replacement are outside V1 acceptance. Future replacement testing should preserve original files, select one intended revision per feed, verify reruns do not lose or duplicate rows and recompute affected dates and dependent comparisons, including the following trading day.
 
 ### Phase 10 — Orchestration and publication
+
+**Skipped for SDP.** These operational requirements remain a future reference. V1 has no orchestration or automated publication.
 
 Automate dependencies, input readiness, validation, retries, recovery, backfills, audit capture, monitoring and dashboard refresh. Publish a date only after all required outputs pass together. Preserve the previous successful publication on failure, including a failed revision of an existing date.
 
@@ -546,13 +548,15 @@ Automate dependencies, input readiness, validation, retries, recovery, backfills
 
 ### Phase 11 — Classic PySpark implementation
 
-Reproduce all ten materialized datasets on classic compute with equivalent reference rules, input revisions and dashboard semantics. Either use equivalent ingestion or explicitly document and measure a batch manifest alternative. Repeat the applicable acceptance checks from Phases 1–10.
+The owner writes and runs the notebooks with step-by-step guidance. Begin with one trading date when ready. Review each transformation and execution plan together, then inspect Spark UI stages, tasks, shuffle, spill and costs before tuning. Compute provisioning, execution and independent implementation require separate direction.
+
+Reproduce all ten materialized datasets on classic compute with equivalent reference rules, input revisions and dashboard semantics. Either use equivalent ingestion or explicitly document and measure a batch manifest alternative. Use the applicable data and correctness checks from Phases 1–9. Compare against the four accepted V1 sessions where coverage overlaps.
 
 **Accept when** equivalent inputs yield equivalent business schemas, keys, populations, counts, decimal measures, missing-value behavior, corrections, classifications and Gold outputs. Compare floating-point results with agreed tolerances. Document any physical or ingestion differences before comparing costs.
 
 ### Phase 12 — Benchmark and optimize
 
-Benchmark correct daily runs and backfills separately across V1–V4. Use V1 as the managed reference and establish V2 before tuning. Start classic tests with one and two workers. Hold driver and worker types, runtime, Photon, Adaptive Query Execution (AQE), input dates and materialization constant for worker-count comparisons. Test further sizes only as warranted.
+Use recorded V1 results as the managed reference and establish V2 before tuning. Compare like-for-like daily runs and backfills separately. Identify differences in work performed, including historical recomputation. Do not infer an unmeasured V1 backfill result. Start classic tests with one and two workers. Hold driver and worker types, runtime, Photon, Adaptive Query Execution (AQE), input dates and materialization constant for worker-count comparisons. Test further sizes only as warranted.
 
 For optimization comparisons, keep worker count and input revisions fixed. Document V2 defaults, including optimizations already active. Record the version in `pipeline_variant` and the actual settings for each run.
 
@@ -567,7 +571,7 @@ For optimization comparisons, keep worker count and input revisions fixed. Docum
 - Include driver, workers, Databricks usage, infrastructure, startup, retries and failed attempts in attributable cost per successful run. Avoid double counting costs included in managed pricing.
 - Tune a measured bottleneck. Test changes such as materialization, partitioning or join strategy individually against a correct baseline. Recheck equivalent output after each change.
 
-**Accept when** all four configurations produce equivalent business outputs and the results distinguish manual, managed-only and combined effects on runtime and cost. Identify the lowest-cost tested configuration that reliably meets the provisional SLA with adequate headroom, or explicitly document that none did. Report runtime variation, deadline attainment, cost, evidence for each optimization and limits of the five-day sample. No worker count or performance outcome is predetermined.
+**Accept when** all four configurations produce equivalent business outputs and the results distinguish manual, managed-only and combined effects on runtime and cost. Identify the lowest-cost tested configuration that reliably meets the provisional SLA with adequate headroom, or explicitly document that none did. Report runtime variation, deadline attainment, cost, evidence for each optimization and limits of the sample, including the four accepted V1 sessions. No worker count or performance outcome is predetermined.
 
 ## 8. References
 

@@ -15,7 +15,7 @@ Refresh once per trading day of new data. Massive normally makes the previous da
 
 Track provider availability, transfer completion for each feed, pipeline start, Bronze, Silver, Gold and validation completion, and dashboard readiness. Include compute startup, processing, validation and dashboard refresh in elapsed processing time. Report transfer time separately and include it in the SLA if the provider boundary is chosen. Identify upstream delay separately from processing delay. For example, 11:30 a.m. readiness and 12:15 p.m. publication meet the 60-minute target but miss noon.
 
-Historical replays measure processing feasibility. These five sessions alone cannot establish live delivery reliability.
+Historical replays measure processing feasibility. The four V1 sessions do not establish live delivery reliability.
 
 ## Two clocks, three examples
 
@@ -48,7 +48,7 @@ All four configurations are in scope. Select specific techniques and feature tog
 
 ## Phase 12 — Benchmark and optimize
 
-Benchmark correct daily runs and backfills separately across V1–V4. Use V1 as the managed reference and establish V2 before tuning. Start classic tests with one and two workers. Hold driver and worker types, runtime, Photon, Adaptive Query Execution (AQE), input dates and materialization constant for worker-count comparisons. Test further sizes only as warranted.
+Use [saved V1 evidence](../v1_summary.md) and establish V2 before tuning. Compare equivalent workloads and separate daily runs from backfills. Start classic tests with one and two workers. Hold driver and worker types, runtime, Photon, Adaptive Query Execution (AQE), input dates and materialization constant for worker-count comparisons. Test further sizes only as warranted.
 
 For optimization comparisons, keep worker count and input revisions fixed. Document V2 defaults, including optimizations already active. Record the version in `pipeline_variant` and the actual settings for each run.
 
@@ -63,7 +63,7 @@ For optimization comparisons, keep worker count and input revisions fixed. Docum
 - Include driver, workers, Databricks usage, infrastructure, startup, retries and failed attempts in attributable cost per successful run. Avoid double counting costs included in managed pricing.
 - Tune a measured bottleneck. Test changes such as materialization, partitioning or join strategy individually against a correct baseline. Recheck equivalent output after each change.
 
-**Accept when** all four configurations produce equivalent business outputs and the results distinguish manual, managed-only and combined effects on runtime and cost. Identify the lowest-cost tested configuration that reliably meets the provisional SLA with adequate headroom, or explicitly document that none did. Report runtime variation, deadline attainment, cost, evidence for each optimization and limits of the five-day sample. No worker count or performance outcome is predetermined.
+**Accept when** all four configurations produce equivalent business outputs and the results distinguish manual, managed-only and combined effects on runtime and cost. Identify the lowest-cost tested configuration that reliably meets the provisional SLA with adequate headroom, or explicitly document that none did. Report runtime variation, deadline attainment, cost, evidence for each optimization and limits of the four-day V1 sample. No worker count or performance outcome is predetermined.
 
 ## Example of a cost trade-off
 

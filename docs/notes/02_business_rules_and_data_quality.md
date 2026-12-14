@@ -8,7 +8,7 @@ A source row, a surviving economic trade and a trade with a usable quote are thr
 
 - Preserve the original UTC Unix nanoseconds as `BIGINT`. Use SIP nanoseconds for event order, interval boundaries and matching. Derive reporting timestamps and minutes without using a lower-precision display timestamp as the join key.
 - Use `America/New_York` and the trading calendar for daylight saving time, holidays and early closes. The normal reporting window is **[09:30, 16:00)** Eastern. Replace 16:00 with the actual close on shortened days.
-- Preserve extended-hours rows and exclude them from standard dashboard calculations. Identify opening and closing auctions using condition codes and time together. Separate actual auction transactions from official price messages. Exclude identified auctions from continuous-session trade comparisons. Finalize their treatment in activity totals in Phase 4.
+- Keep extended hours in staging. Use SIP report time for regular metrics. Include eligible in-window opening and reopening prints in activity. Account for closing prints separately during reconciliation only. Never backdate closing prints, add auction tables or dashboard metrics, or include auctions in continuous price comparisons.
 - Build the ticker universe from the union of relevant trade and quote symbols for the date. Preserve trade-only and quote-only tickers. Use the same universe for the minute grid and daily coverage. Confirm instrument scope before finalizing filters.
 - Once both feeds are validated, a known interval with no eligible trades has zero count, shares and dollars, and `NULL` VWAP. A known interval with no usable quotes has zero coverage and `NULL` liquidity averages. A missing feed is a publication failure, never evidence of zero activity.
 
@@ -25,7 +25,7 @@ Keep one standardized row per reported event. Mark verified identical duplicate 
 | Basic validity | Require a valid ticker and SIP timestamp, positive price and positive size. Investigate nonpositive sizes and preserve correction evidence before applying economic filters. |
 | Reconciliation | Preserve originals and follow-up messages. Exclude canceled and erroneous transactions, retain the surviving corrected transaction once, and flag unresolved relationships. Reconcile across the source date before limiting analytical populations to the session. |
 | Volume eligibility | Apply session, duplicate, reconciliation and consolidated trade condition rules. Use the same surviving trades for count, volume, dollar volume and VWAP. Preserve fractional shares. |
-| Comparison eligibility | Evaluate suitability for comparison at report time separately. For example, an average-price transaction can add volume without representing a contemporaneous price. Document which conditions qualify. |
+| Comparison eligibility | Evaluate suitability for comparison at report time separately. For example, an average-price transaction can add volume without representing a contemporaneous price. Apply the [approved condition mapping](../project_specifications.md#33-silver-staging). Code 27 permits activity only. Keep 31 flagged and excluded. |
 | Dollar value | Multiply the decimal price by the decimal trade size before aggregation. Preserve sufficient precision through multiplication and summation. |
 
 Massive's NYSE correction glossary distinguishes regular trades (0), corrected data at original time (1), erroneous or canceled originals (7 or 8), cancellation and error messages (10 or 11), and correction messages carrying original incorrect data (12). Verify applicability by tape and feed. For the observed 8/10 pairs, neither row contributes volume. Keeping just the latest message or only code 0 is insufficient.
@@ -43,6 +43,8 @@ Require a valid ticker and SIP timestamp. Classify price and size state in the o
 
 Retain invalid state changes in the ordered quote history. A zero/zero quote is incomplete. Preserve legitimate updates even when prices repeat. Distinguish a zero TRF timestamp from a null or a usable event clock.
 
+Quote indicator 12 remains unknown. Preserve and flag the update, exclude it from valid coverage and let it interrupt the prior state. See [December 3](../phase_9c_december_3_results.md).
+
 Track input, duplicate, eligible and excluded row counts by date, feed and applicable population. Preserve all applicable exclusion reasons. Reconcile using distinct rows or a designated primary reason because reason counts can overlap.
 
 ## Worked example from November 30
@@ -55,7 +57,7 @@ The [source profile](../nov30-exploration.md) also found 30,274,364 null trade c
 
 Start with comparison-eligible trades. Evaluate a left point-in-interval join on equal ticker and trading date with `quote_start_ns ≤ trade_timestamp_ns < quote_end_ns`. Apply the tie policy before accepting a same-time quote. The goal is the latest preceding state, with at most one match per trade.
 
-- Never use a future quote. Use reliable ordering evidence for timestamp ties. Do not assume trade and quote sequence numbers share a common order. Flag unresolved ties as ambiguous and leave the trade unmatched.
+- Never use a future quote. Treat exact cross-feed SIP ties as ambiguous. Do not assume trade and quote sequence numbers share a common order. Flag unresolved ties as ambiguous and leave the trade unmatched.
 - Evaluate the prevailing state before filtering for quote eligibility. If it is invalid, do not search backward for an older valid state.
 - Calculate `quote_age_ns = trade_timestamp_ns − original quote_timestamp_ns`. Retain age evidence where available and report age distributions and match coverage. **No arbitrary age cutoff applies.** Any future limit needs a documented business or data-quality justification.
 - Preserve unmatched trades with a reason, including no preceding state, invalid state or ambiguous ordering. Exclude them from comparison measures while retaining independent activity eligibility.
@@ -69,7 +71,7 @@ Start with comparison-eligible trades. Evaluate a left point-in-interval join on
 | Inside spread | `bid < p < ask` |
 | Outside spread | `p < bid` or `p > ask`, including away from a locked price |
 
-Assign each matched trade to one nonoverlapping spread range using unrounded relative spread in bp. Proposed ranges are `[0, 2)`, `[2, 5)`, `[5, 10)`, `[10, 20)` and `[20, ∞)`. Validate them in Phase 8.
+Assign each matched trade to one nonoverlapping spread range using unrounded relative spread in bp. Accepted ranges are `[0, 2)`, `[2, 5)`, `[5, 10)`, `[10, 20)` and `[20, ∞)`. Compare decimal cross-products at the boundaries.
 
 ## Quality checks by layer
 
