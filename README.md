@@ -4,6 +4,12 @@
 
 [V1 summary](docs/v1_summary.md) · [December 3 execution report](docs/phase_9c_december_3_results.md) · [Project specifications](docs/project_specifications.md) · [Study notes](docs/notes/00_project_overview.md)
 
+## Repository layout
+
+- [sdp/](sdp/) contains the V1 pipeline. In the Databricks Git folder, use `sdp/bronze` as the pipeline root and the absolute path to `sdp` for `tick.python_root`. Register only [Bronze ingestion](sdp/bronze/ingest.py), [Silver definitions](sdp/silver/definitions.py) and [Gold definitions](sdp/gold/definitions.py).
+- [pyspark/](pyspark/) holds the classic notebooks for V2–V4. [Shared configuration](pyspark/00_configuration.ipynb) imports the existing source manifest and market rules from `sdp/`. Keep this directory notebook-only to avoid shadowing the installed PySpark package.
+- [notebooks/](notebooks/) holds the original exploration. [Documentation](docs/), [dashboards](dashboards/), [scripts](scripts/) and [tests](tests/) remain shared.
+
 ## Data flow
 
 1. Amazon S3 holds five sessions of stock trades and quotes from [Massive Flat Files](https://massive.com/docs/flat-files/quickstart) as ten gzip-compressed CSVs. December 4 remains unprocessed.

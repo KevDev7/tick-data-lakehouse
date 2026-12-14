@@ -1,6 +1,6 @@
 # Phase 9C · December 3 final V1 incremental experiment
 
-[Pipeline update](https://dbc-db4387fa-f176.cloud.databricks.com/pipelines/792fdda7-8282-48d6-a537-1d48f9e55392/updates/e81e0534-dc27-4c6d-adfe-e1d6490e65aa?o=7474648563362691) · [December 2 baseline](phase_9c_december_2_results.md) · [Source manifest](../pipelines/bronze/source_manifest.py)
+[Pipeline update](https://dbc-db4387fa-f176.cloud.databricks.com/pipelines/792fdda7-8282-48d6-a537-1d48f9e55392/updates/e81e0534-dc27-4c6d-adfe-e1d6490e65aa?o=7474648563362691) · [December 2 baseline](phase_9c_december_2_results.md) · [Source manifest](../sdp/bronze/source_manifest.py)
 
 **Bronze appended December 3 only. SDP fully recomputed all eight downstream views even with unchanged transformation code.** This run isolates the effect of adding the fourth trading date more clearly than December 2. It does not establish which plan would be fastest or cheapest under other input sizes or implementations.
 

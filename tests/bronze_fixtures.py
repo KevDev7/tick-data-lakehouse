@@ -9,7 +9,7 @@ from databricks.connect import DatabricksSession
 from databricks.sdk import WorkspaceClient
 from databricks.sdk.service.catalog import VolumeType
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pipelines/bronze"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sdp/bronze"))
 from bronze_reader import read_feed
 
 PROFILE = "tick-data-lakehouse"

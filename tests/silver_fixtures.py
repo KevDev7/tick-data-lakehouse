@@ -8,7 +8,7 @@ from pathlib import Path
 
 from databricks.connect import DatabricksSession
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pipelines"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sdp"))
 from bronze.bronze_reader import COLUMNS
 from silver import rules as R
 from silver.quality import collisions

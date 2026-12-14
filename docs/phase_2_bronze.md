@@ -12,7 +12,7 @@ From the repository root on your computer, with Python 3.12 and AWS CLI v2 authe
 
 Save the output. Both objects must match. Copy just the generated UUID for the UI. If either check fails, stop and investigate. Never replace a manifest entry just to pass the check. Use a fresh UUID for each new manual attempt and the same UUID for both feeds of that attempt.
 
-The [manifest](../pipelines/bronze/source_manifest.py) retains the approved Phase 1 metadata and SHA-256 values. The hash input is a UTF-8 compact JSON array in order of path, UTC timestamp with +00:00 offset, integer byte length, unquoted ETag, checksum type and CRC32. The [checker](../scripts/check_bronze_sources.py) runs two metadata requests. It does not fetch CSV bodies. The manual checks cover S3 fields unavailable to the streaming reader. Run them even on unchanged replays.
+The [manifest](../sdp/bronze/source_manifest.py) retains the approved Phase 1 metadata and SHA-256 values. The hash input is a UTF-8 compact JSON array in order of path, UTC timestamp with +00:00 offset, integer byte length, unquoted ETag, checksum type and CRC32. The [checker](../scripts/check_bronze_sources.py) runs two metadata requests. It does not fetch CSV bodies. The manual checks cover S3 fields unavailable to the streaming reader. Run them even on unchanged replays.
 
 ## 2. Create and configure in Databricks
 
@@ -22,8 +22,8 @@ The [manifest](../pipelines/bronze/source_manifest.py) retains the approved Phas
 
 | Setting | Value |
 | --- | --- |
-| Pipeline root folder | `/Workspace/Users/knguyen2y@gmail.com/tick-data-lakehouse/pipelines/bronze` |
-| Only source file | `/Workspace/Users/knguyen2y@gmail.com/tick-data-lakehouse/pipelines/bronze/ingest.py` |
+| Pipeline root folder | `/Workspace/Users/knguyen2y@gmail.com/tick-data-lakehouse/sdp/bronze` |
+| Only source file | `/Workspace/Users/knguyen2y@gmail.com/tick-data-lakehouse/sdp/bronze/ingest.py` |
 | Publishing | Unity Catalog, default catalog `tick_data_lakehouse`, default schema `sdp_bronze` |
 | Compute and mode | Serverless, Triggered, no schedule or continuous processing |
 | Channel and edition | Current, Core if selectable |
@@ -31,7 +31,7 @@ The [manifest](../pipelines/bronze/source_manifest.py) retains the approved Phas
 | Configuration under advanced settings | Key `tick.ingestion_run_id`, value the UUID from step 1, without quotes. Use Configuration, not SQL parameters. |
 | Libraries, storage and checkpoints | No extra packages, custom storage path or manual checkpoint paths. Use managed defaults. |
 
-The root makes `bronze_reader.py` and `source_manifest.py` importable. Leave them beside [ingest.py](../pipelines/bronze/ingest.py). Neither tests nor scripts belong in the source list. The only targets should be `tick_data_lakehouse.sdp_bronze.trades` and `tick_data_lakehouse.sdp_bronze.quotes`. Keep flow names `trades_20261130` and `quotes_20261130` stable across updates.
+The root makes `bronze_reader.py` and `source_manifest.py` importable. Leave them beside [ingest.py](../sdp/bronze/ingest.py). Neither tests nor scripts belong in the source list. The only targets should be `tick_data_lakehouse.sdp_bronze.trades` and `tick_data_lakehouse.sdp_bronze.quotes`. Keep flow names `trades_20261130` and `quotes_20261130` stable across updates.
 
 ## 3. Run and check
 

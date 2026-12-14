@@ -11,7 +11,7 @@ from statistics import stdev
 from databricks.connect import DatabricksSession
 from pyspark.sql import functions as F
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pipelines"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sdp"))
 from gold import metrics as M
 from silver.rules import OPEN, CLOSE, DAY
 

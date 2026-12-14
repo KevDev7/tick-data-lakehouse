@@ -6,7 +6,7 @@
 
 One normal V1 serverless Photon update on commit `ec3fa85`, ID `8159fedb-321a-46e4-a396-d6f1ba0c878a`, ingestion UUID `02acb6d8-1934-4634-8683-62ebd5d91b64`. December 13, 2026 from 21:08:42.515 to 21:29:01.560 Central, **20 minutes 19.045 seconds** including startup. All 14 flows completed. All 107 pipeline events were informational. Pipeline returned to IDLE. No separate correction run, explicit full refresh, checkpoint reset, retry, extra sessions, tuning, replacement or orchestration. Timing excludes downstream validation and dashboard availability.
 
-The Bronze IDs, version 3 snapshots and all four historical discovery entries matched Phase 9B before execution. The six S3 metadata checks agreed before and after. Only December 2 had new flows. [Manifest](../pipelines/bronze/source_manifest.py) SHA-256 metadata fingerprints follow.
+The Bronze IDs, version 3 snapshots and all four historical discovery entries matched Phase 9B before execution. The six S3 metadata checks agreed before and after. Only December 2 had new flows. [Manifest](../sdp/bronze/source_manifest.py) SHA-256 metadata fingerprints follow.
 
 | December 2 feed | Compressed bytes | Revision |
 | --- | ---: | --- |
@@ -54,7 +54,7 @@ Exact revision selection stays in Bronze and the before/after manifest checks. S
 
 ## Condition correction
 
-[Trade policy 2026-12-13.2](../pipelines/silver/rules.py) and [fixtures](../tests/silver_fixtures.py) cover code 27 alone, with an odd-lot modifier and with restrictive or unresolved codes. Code 31 remains explicitly documented as unmapped. The synthetic checks also covered duplicate and conflict handling, 96 prior trade combinations, 40 quote combinations, three consecutive sessions and a missing intermediate ticker. Six append flow registrations and lineage checks passed before execution.
+[Trade policy 2026-12-13.2](../sdp/silver/rules.py) and [fixtures](../tests/silver_fixtures.py) cover code 27 alone, with an odd-lot modifier and with restrictive or unresolved codes. Code 31 remains explicitly documented as unmapped. The synthetic checks also covered duplicate and conflict handling, 96 prior trade combinations, 40 quote combinations, three consecutive sessions and a missing intermediate ticker. Six append flow registrations and lineage checks passed before execution.
 
 Two December 1 STNE rows at 10:05 and 13:03 Eastern gained activity eligibility. The first added 50,000 shares and $412,500, the second 46,540 shares and $383,955. Neither entered comparison metrics. Compared all 390 saved STNE minutes with the refreshed values. The two affected minutes changed count, volume, dollar volume and VWAP. Ten rolling volume and 32 volatility observations changed.
 

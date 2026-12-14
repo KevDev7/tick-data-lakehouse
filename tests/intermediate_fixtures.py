@@ -8,7 +8,7 @@ from pathlib import Path
 
 from databricks.connect import DatabricksSession
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pipelines"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sdp"))
 from silver.intermediate import BIN_NS, quote_intervals, trades_with_quotes
 from silver.rules import OPEN, CLOSE, DAY
 

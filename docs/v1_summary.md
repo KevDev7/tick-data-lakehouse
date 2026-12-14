@@ -2,7 +2,7 @@
 
 **Closed December 13, 2026.** The four sessions from November 30 through December 3 passed the [business and output requirements](project_specifications.md) tested in V1. The implementation uses two Bronze streaming tables, four Silver materialized views and four Gold materialized views. The [three-page dashboard](../dashboards/market_review.json) remains an unpublished draft. Its Gold refresh timestamp is maintained manually.
 
-Five source pairs are stored in S3. The [manifest](../pipelines/bronze/source_manifest.py) admits four. December 4 and controlled source replacement testing are deferred. SDP orchestration is out of scope. No scheduled delivery, automated recovery, publication guarantee or live SLA compliance was established. The final update ran at revision `a8d4024`. The dashboard definition and version 5 Bronze snapshot references were saved at `a0b5393`.
+Five source pairs are stored in S3. The [manifest](../sdp/bronze/source_manifest.py) admits four. December 4 and controlled source replacement testing are deferred. SDP orchestration is out of scope. No scheduled delivery, automated recovery, publication guarantee or live SLA compliance was established. The final update ran at revision `a8d4024`. The dashboard definition and version 5 Bronze snapshot references were saved at `a0b5393`.
 
 ## What V2 should reproduce
 

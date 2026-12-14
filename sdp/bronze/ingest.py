@@ -1,4 +1,4 @@
-"""The only SDP source file. Set the pipeline root to pipelines/bronze."""
+"""Bronze SDP entry point. Set the pipeline root to sdp/bronze."""
 from pyspark import pipelines as dp
 from pyspark.sql import SparkSession
 

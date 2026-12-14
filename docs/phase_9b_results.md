@@ -6,7 +6,7 @@
 
 One ordinary, unselected serverless Photon update on commit `814a6f8`. Update `37038b79-f2bc-4264-841d-3067ec126b3e` ran December 13 from 20:26:13.114 to 20:46:53.419 Central (1,240.305 seconds). All 12 flows completed. The pipeline returned to IDLE. No explicit full refresh, checkpoint reset, retry, new pipeline, tuning, dates beyond December 1, replacement or orchestration. This measures pipeline time only. It does not establish compliance with the full delivery SLA.
 
-The original Bronze IDs and Delta versions (2), both discovery entries and upstream Silver metadata matched the accepted snapshot before execution. The configuration changed only the ingestion UUID to `58ca9744-b991-48b2-9729-f000819f65b4`. Existing flow names stayed intact. Each new flow admits one exact December 1 filename and verifies path, size and modification time. The four S3 metadata checks, including ETags and composite CRC32 checksums, agreed before and after. [Manifest](../pipelines/bronze/source_manifest.py) fingerprints for December 1 follow.
+The original Bronze IDs and Delta versions (2), both discovery entries and upstream Silver metadata matched the accepted snapshot before execution. The configuration changed only the ingestion UUID to `58ca9744-b991-48b2-9729-f000819f65b4`. Existing flow names stayed intact. Each new flow admits one exact December 1 filename and verifies path, size and modification time. The four S3 metadata checks, including ETags and composite CRC32 checksums, agreed before and after. [Manifest](../sdp/bronze/source_manifest.py) fingerprints for December 1 follow.
 
 | Feed | Compressed bytes | SHA-256 of metadata |
 | --- | ---: | --- |

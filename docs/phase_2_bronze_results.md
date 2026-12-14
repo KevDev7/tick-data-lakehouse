@@ -23,7 +23,7 @@ Each flow reported zero backlog files and bytes. Both output counts matched the 
 
 ## Source and output checks
 
-Both S3 HeadObject checks matched the [approved manifest](../pipelines/bronze/source_manifest.py) before and after the update, including modification time, size, ETag, checksum type and CRC32.
+Both S3 HeadObject checks matched the [approved manifest](../sdp/bronze/source_manifest.py) before and after the update, including modification time, size, ETag, checksum type and CRC32.
 
 | Feed | Compressed bytes | Metadata SHA-256 before and after |
 | --- | ---: | --- |

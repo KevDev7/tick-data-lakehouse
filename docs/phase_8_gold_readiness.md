@@ -1,6 +1,6 @@
 # Phase 8 · November 30 Gold profiling and development
 
-V1 code `c8067f6` on the existing serverless SDP pipeline. [Definitions](../pipelines/gold/definitions.py) register four materialized views in `tick_data_lakehouse.sdp_gold`. [Transformations](../pipelines/gold/metrics.py) use the accepted November 30 calendar entry and filter all Silver reads to that date. No dashboard, orchestration, additional dates or Gold refresh. The [project specification](project_specifications.md#phase-8--profile-and-implement-gold) governs acceptance.
+V1 code `c8067f6` on the existing serverless SDP pipeline. [Definitions](../sdp/gold/definitions.py) register four materialized views in `tick_data_lakehouse.sdp_gold`. [Transformations](../sdp/gold/metrics.py) use the accepted November 30 calendar entry and filter all Silver reads to that date. No dashboard, orchestration, additional dates or Gold refresh. The [project specification](project_specifications.md#phase-8--profile-and-implement-gold) governs acceptance.
 
 ## Serving grains and dependencies
 
