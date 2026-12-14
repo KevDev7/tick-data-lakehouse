@@ -1,4 +1,4 @@
-"""Synthetic December 1 acceptance checks. No pipeline or table operations."""
+"""Synthetic consecutive session acceptance checks. No pipeline or table operations."""
 
 from datetime import date
 from math import isclose
@@ -23,6 +23,11 @@ def check(spark):
         source_file_version="second",
         sip_timestamp=str(R.OPEN + 86_400_000_000_000),
     )
+    third = dict(
+        trading_date=date(2026, 12, 2),
+        source_file_version="third",
+        sip_timestamp=str(R.OPEN + 2 * 86_400_000_000_000),
+    )
     for feed, make, stage in (
         ("trades", trade, stage_trades),
         ("quotes", quote, stage_quotes),
@@ -44,7 +49,10 @@ def check(spark):
             "trades",
             [
                 trade("X", size="2"),
-                trade("X", size="3", **new),
+                trade("X", size="3", conditions="27", **new),
+                trade("X", size="6", **third),
+                trade("gap"),
+                trade("gap", **third),
                 trade("Y", **new),
                 trade("Z", **new),
             ],
@@ -56,17 +64,21 @@ def check(spark):
         )
     )
     market = daily(intraday(t, q, quote_intervals(q))).collect()
-    assert len(market) == 5
+    assert len(market) == 8
     for row in market:
         if row.ticker == "X" and row.trading_date == new["trading_date"]:
             assert row.volume_change_pct == 50 and isclose(
                 row.relative_spread_change_bps, 2000 - 10000 / 9.5
             )
+        elif row.ticker == "X" and row.trading_date == third["trading_date"]:
+            assert (
+                row.volume_change_pct == 100 and row.relative_spread_change_bps is None
+            )
         else:
             assert (
                 row.volume_change_pct is None and row.relative_spread_change_bps is None
             )
-    print("Two session checks passed")
+    print("Consecutive session checks passed")
 
 
 if __name__ == "__main__":

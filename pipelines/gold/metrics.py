@@ -2,7 +2,7 @@
 
 from pyspark.sql import Window, functions as F
 
-from silver.rules import CLOSE, OPEN, DAY, NEXT_DAY, session_time
+from silver.rules import CLOSE, OPEN, session_time
 
 KEY = ["trading_date", "ticker"]
 MINUTE = 60_000_000_000
@@ -163,11 +163,11 @@ def daily(minutes):
         *[F.sum(name).cast(dtype).alias(name) for name, dtype in COMPONENTS.items()],
         F.sum("session_duration_ns").alias("session_duration_ns"),
     )
-    # Only Dec 1 has an admitted predecessor. Never skip back a missing ticker.
+    # The project week has consecutive full trading days. Do not bridge missing tickers.
     market = market_measures(totals)
-    previous = market.where(c("trading_date") == DAY).select(
+    previous = market.select(
         "ticker",
-        F.lit(NEXT_DAY).cast("date").alias("trading_date"),
+        F.date_add("trading_date", 1).alias("trading_date"),
         c("trading_volume").alias("_prior_volume"),
         c("avg_relative_spread_bps").alias("_prior_spread"),
     )

@@ -8,7 +8,7 @@ Massive US stock SIP tapes 1–3. Cross-tape correction semantics are inferred.
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-TRADE_VERSION = "2026-12-13.1"
+TRADE_VERSION = "2026-12-13.2"
 # Code: (meaning, provider volume, project treatment)
 TRADES = {
     2: ("average price", True, "activity"),
@@ -24,7 +24,9 @@ TRADES = {
     17: ("opening trade", True, "opening"),
     18: ("reopening trade", True, "opening"),
     22: ("prior reference", True, "activity"),
+    27: ("stopped stock", True, "activity"),
     29: ("seller", True, "activity"),
+    # 31 has no confirmed trade mapping. Leave unknown to preserve the flag.
     32: ("sold out", True, "activity"),
     35: ("stock option", True, "activity"),
     37: ("odd lot", True, "comparison"),
@@ -90,11 +92,6 @@ def session_time(first_day_ns):
     """Map a November 30 boundary to the row's admitted session in integer ns."""
     from pyspark.sql import functions as F
 
-    offset = (
-        int(datetime.fromisoformat(NEXT_DAY).replace(tzinfo=NY).timestamp())
-        * 1_000_000_000
-        - DAY_START
-    )
-    return F.when(F.col("trading_date") == DAY, first_day_ns).when(
-        F.col("trading_date") == NEXT_DAY, first_day_ns + offset
-    )
+    # Within this consecutive full-session sample, ET stays at UTC-5.
+    days = F.datediff(F.col("trading_date"), F.lit(DAY).cast("date"))
+    return F.lit(first_day_ns) + days.cast("long") * 86_400_000_000_000

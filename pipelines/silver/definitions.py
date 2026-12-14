@@ -11,7 +11,7 @@ root = spark.conf.get("tick.python_root")
 if root not in sys.path:
     sys.path.append(root)
 
-from bronze.source_manifest import DATE, SOURCES  # noqa: E402
+from bronze.source_manifest import DATE, ROOT  # noqa: E402
 from silver.quality import collisions  # noqa: E402
 from silver.intermediate import quote_intervals, trades_with_quotes  # noqa: E402
 from silver.staging import stage_quotes, stage_trades  # noqa: E402
@@ -19,17 +19,20 @@ from silver.staging import stage_quotes, stage_trades  # noqa: E402
 
 def approved(feed):
     rows = spark.read.table("tick_data_lakehouse.sdp_bronze." + feed)
-    matches = F.lit(False)
-    for day, (objects, versions) in SOURCES.items():
-        matches = matches | (
-            (F.col("trading_date") == day)
-            & (F.col("source_file_path") == objects[feed]["path"])
-            & (F.col("source_file_version") == versions[feed])
-        )
+    # Exact revision admission lives in Bronze and the pre/post manifest audit.
+    # Keep the Silver plan independent of the growing list of file literals.
+    path = F.concat(
+        F.lit(f"{ROOT}/{feed}_v1/"),
+        F.date_format("trading_date", "yyyy/MM/yyyy-MM-dd"),
+        F.lit(".csv.gz"),
+    )
+    matches = (F.col("source_file_path") == path) & F.col("source_file_version").rlike(
+        "^[0-9a-f]{64}$"
+    )
     return rows.withColumn(
         "source_file_version",
         F.when(matches, F.col("source_file_version")).otherwise(
-            F.raise_error("Unaudited Bronze revision: " + feed)
+            F.raise_error("Invalid Bronze lineage: " + feed)
         ),
     )
 

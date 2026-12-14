@@ -60,7 +60,31 @@ DECEMBER_VERSIONS = {
     "quotes": "c383047416730ad70e220d8fe1eefbb0a3be7b158bb15416da344036e342d8a2",
     "trades": "2f8dfe9042ea27804fe248776f35cb3fc40fab2a24813c4c192d0b70ccb402de",
 }
+DEC_2_OBJECTS = {
+    "trades": {
+        "path": "s3://tick-data-lakehouse-source-645968351825-us-east-1/us_stocks_sip/trades_v1/2026/12/2026-12-02.csv.gz",
+        "modified_utc": "2026-12-12T00:43:24+00:00",
+        "bytes": 2910593062,
+        "etag": "8a57d55cead8a0777e5987611e74b6be-87",
+        "checksum_type": "COMPOSITE",
+        "crc32": "vgP2Jg==-87",
+    },
+    "quotes": {
+        "path": "s3://tick-data-lakehouse-source-645968351825-us-east-1/us_stocks_sip/quotes_v1/2026/12/2026-12-02.csv.gz",
+        "modified_utc": "2026-12-12T00:48:19+00:00",
+        "bytes": 8357973148,
+        "etag": "764292803b2a7c4265c7d4af4a370ecd-250",
+        "checksum_type": "COMPOSITE",
+        "crc32": "c7C2gw==-250",
+    },
+}
+DEC_2_VERSIONS = {
+    "quotes": "3aa9757973f9051d760149b7ba28976613bae335c00a3e5542b743fc8d9d9256",
+    "trades": "028746ae1998145c5de692a0da488a9b9f9b02b4c379a40612bbcc9b880c9f60",
+}
+
 SOURCES = {
     DATE: (OBJECTS, VERSIONS),
     "2026-12-01": (DECEMBER_OBJECTS, DECEMBER_VERSIONS),
+    "2026-12-02": (DEC_2_OBJECTS, DEC_2_VERSIONS),
 }

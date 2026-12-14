@@ -79,6 +79,11 @@ def trades(spark):
         trade("odd", conditions="14,37,41"),
         trade("auction", conditions="17,41"),
         trade("formt", conditions="12,37"),
+        trade("stopped", conditions="27"),
+        trade("mixed", conditions="27,37"),
+        trade("restricted", conditions="27,15"),
+        trade("unconfirmed", conditions="31"),
+        trade("both", conditions="27,31"),
         trade("avg", conditions="2"),
         trade("zero", size="0", conditions="38,41"),
         trade("bad", price="1.0000001"),
@@ -112,7 +117,7 @@ def trades(spark):
     result = staged.collect()
     assert len(result) == len(rows)
     assert sorted(r.ticker for r in result if r.is_volume_eligible) == sorted(
-        ["ok", "odd", "auction", "avg", "last", "fix", "minimum"]
+        ["ok", "odd", "auction", "avg", "stopped", "mixed", "last", "fix", "minimum"]
     )
     assert sorted(r.ticker for r in result if r.is_trade_quote_eligible) == sorted(
         ["ok", "odd", "last", "minimum"]
@@ -128,6 +133,10 @@ def trades(spark):
         if r.ticker in ["lost", "reversed", "other_tape", "different_seq", "unknown_correction", "tie"]
     )
     by = {r.ticker: r for r in result}
+    for ticker in ("unconfirmed", "both"):
+        assert "unknown_trade_condition" in by[ticker].exclusion_reasons
+        assert 31 in by[ticker].conditions
+    assert by["stopped"].exclusion_reasons == ["comparison_excluded"]
     assert by["ok"].id == "001" and by["ok"].trf_timestamp == 0
     assert by["ok"].dollar_value == Decimal("180.330000") * Decimal("0.882840")
     assert by["minimum"].dollar_value == Decimal("0.000000000200")

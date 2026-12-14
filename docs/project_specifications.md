@@ -1,6 +1,6 @@
 # Tick Data Lakehouse project specifications
 
-**Agreed baseline · December 13, 2026 · November 30 through Phase 9A accepted · Phase 9B in review**
+**Agreed baseline · December 13, 2026 · Phase 9B accepted · Phase 9C through December 2 in review**
 
 This document governs the previous-session U.S. equities dashboard and both pipeline implementations. Where earlier planning notes, the README or exploratory examples differ, use this specification. The [November 30 report](nov30-exploration.md) and [profiling notebook](../notebooks/explore_nov30.ipynb) provide evidence for the design. They do not establish pipeline performance or acceptance.
 
@@ -188,10 +188,11 @@ Reconcile by the full economic family key across the source date and revision. R
 | 15, 16, 38 | Official price messages. No activity or comparison. |
 | 8, 12, 13 | Separate closing prints (8) and extended reports (12, 13) from standard metrics. |
 | 17, 18 | In-session opening and reopening activity only. |
-| 2, 7, 9, 10, 22, 29, 32, 35, 52, 53 | Activity only. |
+| 2, 7, 9, 10, 22, 27, 29, 32, 35, 52, 53 | Activity only. |
+| 31 | Unconfirmed trade meaning. Retain and flag as unknown. Exclude from activity and comparison, including combinations. |
 | 14, 37, 41 or absent | Permit activity and comparison when otherwise eligible. |
 
-For comparison require ordinary code 0 and no condition outside 14, 37 and 41. The public Massive Update Volume table marks only 15, 16 and 38 as No among the 21 observed codes. Massive marks conditions 12 (Form T) and 13 (extended hours, sold out of sequence) as eligible for volume updates. Our regular-session dashboard excludes both by project policy, even when the SIP report arrives inside the session. The separate authenticated consolidated-field lookup remains pending. Explicit project exclusions still apply.
+For comparison require ordinary code 0 and no condition outside 14, 37 and 41. The public Massive Update Volume table marks only 15, 16 and 38 as No among the 21 November 30 codes. Under the approved [Phase 9B revision](phase_9b_results.md), code 27 (stopped stock) counts toward activity when otherwise eligible, including historical December 1 rows. It never qualifies for comparison. Massive marks conditions 12 (Form T) and 13 (extended hours, sold out of sequence) as eligible for volume updates. Our regular-session dashboard excludes both by project policy, even when the SIP report arrives inside the session. The separate authenticated consolidated-field lookup remains pending. Explicit project exclusions still apply.
 
 **Quotes**
 
@@ -530,6 +531,8 @@ Admit December 1 only. Verify both feeds and actual view maintenance strategies 
 **Accept when** December 1 reconciles, November 30 remains unchanged, windows reset, and both changes compare with November 30 for the same ticker. Verify missing comparisons and zero divisors remain null.
 
 #### 9C — Remaining dates, replay and replacement
+
+For this consecutive full-session week, use the prior calendar day as the previous trading session. Outside this sample use the session calendar to handle weekends, holidays and early closes. Keep downstream definitions stable as dates are admitted. Enforce exact revisions at Bronze ingestion and in preflight and acceptance checks.
 
 Introduce December 2–4 individually in chronological order. Reconcile both feeds for each date and verify earlier dates have no duplicate appends before advancing. Test unchanged replays and replacement behavior using controlled revisions without altering original files. Recompute affected dates and dependent comparisons, including the following trading day when necessary.
 
