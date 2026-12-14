@@ -33,37 +33,38 @@ These are illustrative times. No pipeline benchmarks have been established.
 - Track execution times from the first development run. Add automated auditing and recovery during orchestration. When replacing a date, revisit the following trading day's comparisons as well.
 - Reject incomplete refreshes. Verify the trading date and refresh time in the [dashboard cache](https://docs.databricks.com/aws/en/dashboards/caching) after publication.
 
-## Four planned pipeline configurations
+## Five planned pipeline configurations
 
-Build **two implementations** and benchmark **four configurations**. V2, V3 and V4 share the classic PySpark implementation and its three schemas. The learning objective is to measure what manual Spark tuning and Databricks-managed optimization each contribute and how they interact.
+Benchmark **five versions** across **two implementations**. V1 remains the accepted reference. V2–V5 share the classic PySpark schemas and business definitions. Compare notebook folders side by side on `main` without switching Git branches.
 
-| Version | Configuration | Purpose |
-| --- | --- | --- |
-| V1 | SDP + serverless compute | Managed reference implementation |
-| V2 | Classic PySpark | Performance and cost baseline for classic compute |
-| V3 | Classic PySpark + manual optimization | Practice traditional Spark tuning against measured bottlenecks |
-| V4 | Classic PySpark + Databricks-assisted optimization | Evaluate automatic optimizations alone and in combination with manual tuning |
+| Version | Configuration | Repository folder | Purpose |
+| --- | --- | --- | --- |
+| V1 | SDP + Serverless | `sdp/` | Preserve the managed reference |
+| V2 | Traditional PySpark baseline | `pyspark/v2_baseline/` | Measure baseline performance and cost |
+| V3 | Manual optimization | `pyspark/v3_manual/` | Address measured V2 bottlenecks |
+| V4 | Automatic optimization | `pyspark/v4_automatic/` | Evaluate automatic features against V2 without V3 changes |
+| V5 | Combined manual and automatic optimization | `pyspark/v5_combined/` | Measure interaction between V3 changes and V4 features |
 
-All four configurations are in scope. Select specific techniques and feature toggles during Phase 12.
+Only V2 has a classic notebook folder today. When each phase begins, copy the relevant notebooks from V2 for V3 and V4, then from V3 for V5. Apply the same automatic settings in V4 and V5.
 
 ## Phase 12 — Benchmark and optimize
 
-Use [saved V1 evidence](../v1_summary.md) and establish V2 before tuning. Compare equivalent workloads and separate daily runs from backfills. Start classic tests with one and two workers. Hold driver and worker types, runtime, Photon, Adaptive Query Execution (AQE), input dates and materialization constant for worker-count comparisons. Test further sizes only as warranted.
+Use [saved V1 evidence](../v1_summary.md) and establish V2 before tuning. Compare equivalent workloads and separate daily runs from backfills. Use two fixed workers for the full-scale baseline. One worker is optional for small development tests. Additional full-scale worker-count experiments require separate approval.
 
 For optimization comparisons, keep worker count and input revisions fixed. Document V2 defaults, including optimizations already active. Record the version in `pipeline_variant` and the actual settings for each run.
 
 | Comparison | Question |
 | --- | --- |
 | V3 vs V2 | What did manual tuning of the measured bottleneck change? |
-| V4 with managed changes alone vs V2 and V3 | How does Databricks-assisted tuning perform against the baseline and manual tuning? |
-| V4 with managed and manual changes together vs V3 and managed-only V4 | Do the approaches complement each other, overlap or introduce a regression? |
+| V4 vs V2 and V3 | How does Databricks-assisted tuning perform against the baseline and manual tuning? |
+| V5 vs V3 and V4 | Do the approaches complement each other, overlap or introduce a regression? |
 
 - Repeat comparable runs across dates. Measure startup, individual gzip reads and Bronze writes, Silver, Gold, validation, dashboard refresh and query latency, and end-to-end time. Evaluate concurrent feed ingestion where practical. A single ordinary gzip stream limits source-read parallelism.
 - Inspect execution plans, Spark UI and refresh history for task duration, skew, shuffle, spill, utilization and full recomputation. Separate managed allocation from fixed-worker comparisons.
 - Include driver, workers, Databricks usage, infrastructure, startup, retries and failed attempts in attributable cost per successful run. Avoid double counting costs included in managed pricing.
 - Tune a measured bottleneck. Test changes such as materialization, partitioning or join strategy individually against a correct baseline. Recheck equivalent output after each change.
 
-**Accept when** all four configurations produce equivalent business outputs and the results distinguish manual, managed-only and combined effects on runtime and cost. Identify the lowest-cost tested configuration that reliably meets the provisional SLA with adequate headroom, or explicitly document that none did. Report runtime variation, deadline attainment, cost, evidence for each optimization and limits of the four-day V1 sample. No worker count or performance outcome is predetermined.
+**Accept when** all five configurations produce equivalent business outputs and the results distinguish manual, automatic and combined effects on runtime and cost. Identify the lowest-cost tested configuration that reliably meets the provisional SLA with adequate headroom, or explicitly document that none did. Report runtime variation, deadline attainment, cost, evidence for each optimization and limits of the four-day V1 sample. No worker count or performance outcome is predetermined.
 
 ## Example of a cost trade-off
 

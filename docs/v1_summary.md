@@ -57,4 +57,4 @@ No usage rows had posted at the recorded checks. All nine updates ran on Decembe
 
 ## Handoff to V2
 
-The owner will write and run traditional PySpark notebooks on classic Databricks compute with step-by-step guidance. Start with one session when ready. Check business equivalence before interpreting Spark plans, stages, task distribution, shuffle, spill and cost. Keep V2 as the baseline. Reserve measured manual changes for V3 and Databricks-assisted changes for V4. Use saved V1 evidence without further paid V1 runs.
+The owner will write and run traditional PySpark notebooks on classic Databricks compute with step-by-step guidance. Start with one session when ready. Check business equivalence before interpreting Spark plans, stages, task distribution, shuffle, spill and cost. Keep V2 as the baseline. Evaluate measured manual changes in V3, automatic optimization in V4 and their combination in V5. Use saved V1 evidence without further paid V1 runs.

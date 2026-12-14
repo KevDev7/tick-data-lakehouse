@@ -48,18 +48,26 @@ s3://tick-data-lakehouse-source-645968351825-us-east-1/us_stocks_sip/
   quotes_v1/2026/11/2026-11-30.csv.gz
 ```
 
-### Four planned pipeline configurations
+### Five planned pipeline configurations
 
-Build **two implementations** and benchmark **four configurations**. V2, V3 and V4 share the classic PySpark implementation and its three schemas. The learning objective is to measure what manual Spark tuning and Databricks-managed optimization each contribute and how they interact.
+Benchmark **five versions** across **two implementations**. V1 remains the accepted reference. V2–V5 share the classic PySpark schemas and business definitions. Compare notebook folders side by side on `main` without switching Git branches.
 
-| Version | Configuration | Purpose |
-| --- | --- | --- |
-| V1 | SDP + serverless compute | Managed reference implementation |
-| V2 | Classic PySpark | Performance and cost baseline for classic compute |
-| V3 | Classic PySpark + manual optimization | Practice traditional Spark tuning against measured bottlenecks |
-| V4 | Classic PySpark + Databricks-assisted optimization | Evaluate automatic optimizations alone and in combination with manual tuning |
+| Version | Configuration | Repository folder | Purpose |
+| --- | --- | --- | --- |
+| V1 | SDP + Serverless | `sdp/` | Preserve the managed reference |
+| V2 | Traditional PySpark baseline | `pyspark/v2_baseline/` | Measure baseline performance and cost |
+| V3 | Manual optimization | `pyspark/v3_manual/` | Address measured V2 bottlenecks |
+| V4 | Automatic optimization | `pyspark/v4_automatic/` | Evaluate automatic features against V2 without V3 changes |
+| V5 | Combined manual and automatic optimization | `pyspark/v5_combined/` | Measure interaction between V3 changes and V4 features |
 
-All four configurations are in scope. Select specific techniques and feature toggles during Phase 12.
+Only V2 has a classic notebook folder today. When each phase begins, copy the relevant notebooks from V2 for V3 and V4, then from V3 for V5. Apply the same automatic settings in V4 and V5.
+
+#### Classic notebook isolation
+
+- Each folder owns its `00_configuration.ipynb`. Use [V2 configuration](../pyspark/v2_baseline/00_configuration.ipynb) with [V2 compute settings](v2_compute.json). When creating another version, set its own `PIPELINE_VARIANT` (`v2` through `v5`) and verify the effective compute settings before running. Keep Photon on throughout. Use fixed shuffle sizing for V2 and V3, with 200 as the baseline. Reserve AQE, automatic broadcast joins, skew handling, coalescing and automatic shuffle sizing for V4 and V5. Tune V3 only against measured bottlenecks.
+- Prefix physical output names in the existing `pyspark_bronze`, `pyspark_silver` and `pyspark_gold` schemas, for example `tick_data_lakehouse.pyspark_silver.v2_stg_trades`. Keep the ten logical names, grains and column definitions unchanged. Each version writes only its own outputs.
+- Streams use `/Volumes/tick_data_lakehouse/pyspark_bronze/checkpoints/<variant>/<feed>/<trading_date>`. Reuse a checkpoint only for retries of the same stream and target. Verify the volume before first use.
+- Share immutable source objects and the manifest. For a stage comparison, read the same accepted upstream Delta snapshot by version, record the input table and version, and write only the stage under test. Keep those inputs read-only. Include all ten datasets and independent ingestion in full pipeline comparisons. Report stage timings separately from end-to-end costs.
 
 ### Delivery and service levels
 
@@ -437,7 +445,7 @@ The following are outside the agreed initial deliverable. Reconsider them only i
 - Relative volume (RVOL), additional historical data and historical anomaly detection.
 - Time-weighted displayed dollar depth, optional volume-per-minute session comparisons and additional spread change displays.
 - Participant-time matching, private order or fill analytics and an enterprise security master.
-- Continuous real-time operation, extra intermediate file conversions and experimental configurations beyond V1–V4.
+- Continuous real-time operation, extra intermediate file conversions and experimental configurations beyond V1–V5.
 
 Operational audit storage, automated publication and recovery, monitoring thresholds and detailed performance profiling **remain planned** in later phases. Basic timing, manual validation and unchanged-input replay testing start earlier.
 
@@ -565,15 +573,15 @@ For optimization comparisons, keep worker count and input revisions fixed. Docum
 | Comparison | Question |
 | --- | --- |
 | V3 vs V2 | What did manual tuning of the measured bottleneck change? |
-| V4 with managed changes alone vs V2 and V3 | How does Databricks-assisted tuning perform against the baseline and manual tuning? |
-| V4 with managed and manual changes together vs V3 and managed-only V4 | Do the approaches complement each other, overlap or introduce a regression? |
+| V4 vs V2 and V3 | How does Databricks-assisted tuning perform against the baseline and manual tuning? |
+| V5 vs V3 and V4 | Do the approaches complement each other, overlap or introduce a regression? |
 
 - Repeat comparable runs across dates. Measure startup, individual gzip reads and Bronze writes, Silver, Gold, validation, dashboard refresh and query latency, and end-to-end time. Evaluate concurrent feed ingestion where practical. A single ordinary gzip stream limits source-read parallelism.
 - Inspect execution plans, Spark UI and refresh history for task duration, skew, shuffle, spill, utilization and full recomputation. Separate managed allocation from fixed-worker comparisons.
 - Include driver, workers, Databricks usage, infrastructure, startup, retries and failed attempts in attributable cost per successful run. Avoid double counting costs included in managed pricing.
 - Tune a measured bottleneck. Test changes such as materialization, partitioning or join strategy individually against a correct baseline. Recheck equivalent output after each change.
 
-**Accept when** all four configurations produce equivalent business outputs and the results distinguish manual, managed-only and combined effects on runtime and cost. Identify the lowest-cost tested configuration that reliably meets the provisional SLA with adequate headroom, or explicitly document that none did. Report runtime variation, deadline attainment, cost, evidence for each optimization and limits of the sample, including the four accepted V1 sessions. No worker count or performance outcome is predetermined.
+**Accept when** all five configurations produce equivalent business outputs and the results distinguish manual, automatic and combined effects on runtime and cost. Identify the lowest-cost tested configuration that reliably meets the provisional SLA with adequate headroom, or explicitly document that none did. Report runtime variation, deadline attainment, cost, evidence for each optimization and limits of the sample, including the four accepted V1 sessions. No worker count or performance outcome is predetermined.
 
 ## 8. References
 

@@ -7,7 +7,7 @@
 ## Repository layout
 
 - [sdp/](sdp/) contains the V1 pipeline. In the Databricks Git folder, use `sdp/bronze` as the pipeline root and the absolute path to `sdp` for `tick.python_root`. Register only [Bronze ingestion](sdp/bronze/ingest.py), [Silver definitions](sdp/silver/definitions.py) and [Gold definitions](sdp/gold/definitions.py).
-- [pyspark/](pyspark/) holds the classic notebooks for V2–V4. [Shared configuration](pyspark/00_configuration.ipynb) imports the existing source manifest and market rules from `sdp/`. Keep this directory notebook-only to avoid shadowing the installed PySpark package.
+- [pyspark/](pyspark/) groups classic notebooks by version on the same branch. [V2 configuration](pyspark/v2_baseline/00_configuration.ipynb) imports the existing source manifest and market rules from `sdp/`. Keep this directory notebook-only to avoid shadowing the installed PySpark package.
 - [notebooks/](notebooks/) holds the original exploration. [Documentation](docs/), [dashboards](dashboards/), [scripts](scripts/) and [tests](tests/) remain shared.
 
 ## Data flow
@@ -36,11 +36,14 @@ Keep credentials in the ignored local `.env` only. Leave `.env.example` blank fo
 
 Use the saved V1 results as the reference. In V2 the project owner will write traditional PySpark notebooks on classic Databricks compute with step-by-step guidance. Check output equivalence on common dates before comparing runs.
 
-| Version | Approach | Purpose |
-| --- | --- | --- |
-| 1 | Triggered serverless Spark Declarative Pipelines | Validate transformations and data quality |
-| 2 | Classic PySpark notebooks | Establish a baseline with explicit worker counts |
-| 3 | Manually tuned PySpark | Address bottlenecks observed in execution plans and Spark UI |
-| 4 | Databricks-assisted tuning | Measure managed features individually and alongside manual changes |
+| Version | Configuration | Repository folder | Purpose |
+| --- | --- | --- | --- |
+| V1 | SDP + Serverless | `sdp/` | Preserve the managed reference |
+| V2 | Traditional PySpark baseline | `pyspark/v2_baseline/` | Measure baseline performance and cost |
+| V3 | Manual optimization | `pyspark/v3_manual/` | Address measured V2 bottlenecks |
+| V4 | Automatic optimization | `pyspark/v4_automatic/` | Evaluate automatic features against V2 without V3 changes |
+| V5 | Combined manual and automatic optimization | `pyspark/v5_combined/` | Measure interaction between V3 changes and V4 features |
 
-Measure ingestion separately because gzip can limit parallel reads. Compare single-worker and multi-worker runs on daily loads and backfills. Record elapsed time, task duration distribution, shuffle, spill, utilization, cost per run, deadline compliance and dashboard latency where available.
+Only V2 has a classic notebook folder today. When each phase begins, copy the relevant notebooks from V2 for V3 and V4, then from V3 for V5. Apply the same automatic settings in V4 and V5.
+
+Measure ingestion separately because gzip can limit parallel reads. Use two fixed workers for full-scale comparisons. Keep daily loads and backfills separate. Record elapsed time, task duration distribution, shuffle, spill, utilization, cost per run, deadline compliance and dashboard latency where available.

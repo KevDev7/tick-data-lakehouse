@@ -56,18 +56,19 @@ s3://tick-data-lakehouse-source-645968351825-us-east-1/us_stocks_sip/
   quotes_v1/2026/11/2026-11-30.csv.gz
 ```
 
-## Four planned pipeline configurations
+## Five planned pipeline configurations
 
-Build **two implementations** and benchmark **four configurations**. V2, V3 and V4 share the classic PySpark implementation and its three schemas. The learning objective is to measure what manual Spark tuning and Databricks-managed optimization each contribute and how they interact.
+Benchmark **five versions** across **two implementations**. V1 remains the accepted reference. V2–V5 share the classic PySpark schemas and business definitions. Compare notebook folders side by side on `main` without switching Git branches.
 
-| Version | Configuration | Purpose |
-| --- | --- | --- |
-| V1 | SDP + serverless compute | Managed reference implementation |
-| V2 | Classic PySpark | Performance and cost baseline for classic compute |
-| V3 | Classic PySpark + manual optimization | Practice traditional Spark tuning against measured bottlenecks |
-| V4 | Classic PySpark + Databricks-assisted optimization | Evaluate automatic optimizations alone and in combination with manual tuning |
+| Version | Configuration | Repository folder | Purpose |
+| --- | --- | --- | --- |
+| V1 | SDP + Serverless | `sdp/` | Preserve the managed reference |
+| V2 | Traditional PySpark baseline | `pyspark/v2_baseline/` | Measure baseline performance and cost |
+| V3 | Manual optimization | `pyspark/v3_manual/` | Address measured V2 bottlenecks |
+| V4 | Automatic optimization | `pyspark/v4_automatic/` | Evaluate automatic features against V2 without V3 changes |
+| V5 | Combined manual and automatic optimization | `pyspark/v5_combined/` | Measure interaction between V3 changes and V4 features |
 
-All four configurations are in scope. Select specific techniques and feature toggles during Phase 12.
+Only V2 has a classic notebook folder today. When each phase begins, copy the relevant notebooks from V2 for V3 and V4, then from V3 for V5. Apply the same automatic settings in V4 and V5.
 
 ## Development roadmap
 
