@@ -1,4 +1,4 @@
-"""Run before and after a manual update. One HeadObject per approved file, no source reads."""
+"""Shared S3 metadata checks for classic Bronze and optional local diagnostics."""
 
 import argparse
 import json
@@ -9,26 +9,41 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sdp/bronze"))
-from source_manifest import SOURCES, fingerprint
+sdp_path = str(Path(__file__).resolve().parents[1] / "sdp")
+if sdp_path not in sys.path:
+    sys.path.insert(0, sdp_path)
+from bronze.source_manifest import SOURCES, fingerprint
 
 
 def verify(feed, head, day):
-    OBJECTS, VERSIONS = SOURCES[day]
-    expected = OBJECTS[feed]
-    modified = datetime.fromisoformat(head["LastModified"]).astimezone(timezone.utc)
+    objects, versions = SOURCES[day]
+    expected = objects[feed]
+    modified = head["LastModified"]
+    if isinstance(modified, str):  # AWS CLI returns text, boto3 returns a datetime.
+        modified = datetime.fromisoformat(modified)
     observed = {
         "path": expected["path"],
-        "modified_utc": modified.isoformat(),
+        "modified_utc": modified.astimezone(timezone.utc).isoformat(),
         "bytes": head["ContentLength"],
         "etag": head["ETag"].strip('"'),
         "checksum_type": head["ChecksumType"],
         "crc32": head["ChecksumCRC32"],
     }
     version = fingerprint(observed)
-    if observed != expected or version != VERSIONS[feed]:
+    if observed != expected or version != versions[feed]:
         raise ValueError(f"{feed} differs from approved revision")
     return version
+
+
+def verify_pair(s3, day):
+    """Check both approved revisions, including on a no-op replay."""
+    objects, _ = SOURCES[day]
+    for feed in ("trades", "quotes"):
+        uri = urlsplit(objects[feed]["path"])
+        head = s3.head_object(
+            Bucket=uri.netloc, Key=uri.path.lstrip("/"), ChecksumMode="ENABLED"
+        )
+        print(day, feed, verify(feed, head, day))
 
 
 def main():
