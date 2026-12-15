@@ -127,7 +127,11 @@ def sessions(files, folder):
 def read_events(files, parts):
     for part in parts:
         with files.download(part.path).contents as raw:
-            stream = gzip.GzipFile(fileobj=raw) if part.name.endswith(".gz") else raw
+            stream = (
+                gzip.GzipFile(fileobj=raw, mode="rb")
+                if part.name.endswith(".gz")
+                else raw
+            )
             # SDK downloads yield byte chunks. A JSON line can span multiple chunks.
             tail = b""
             while chunk := stream.read(1024 * 1024):
@@ -163,7 +167,8 @@ def main():
         return
     if args.session not in groups:
         parser.error("Session not found. List available sessions first.")
-    parts = sorted(groups[args.session], key=lambda p: (p.last_modified, p.name))
+    # The current file can have an earlier upload timestamp than a rotated archive.
+    parts = sorted(groups[args.session], key=lambda p: (p.name == "eventlog", p.name))
     report = summarize(read_events(client.files, parts))
     if not report["stages"]:
         parser.error("No stage evidence found. Check log delivery and Spark UI.")

@@ -1,6 +1,6 @@
 # V2 development results
 
-**Historical measurements.** These runs used the original settings with AQE disabled. The [revised baseline](performance_comparison.md#classic-baseline-controls) has no measured run yet.
+**Historical measurements.** These runs used the original settings with AQE disabled. See the [revised Silver and Gold benchmark](v2_benchmark.md) for the measured AQE-enabled run.
 
 **November 30, 2026 trading session · classic PySpark · two workers · Photon**
 

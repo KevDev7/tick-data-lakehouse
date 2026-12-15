@@ -15,5 +15,10 @@
   "driver_node_type_id": "m5d.xlarge",
   "autotermination_minutes": 10,
   "is_single_node": false,
-  "num_workers": 2
+  "num_workers": 2,
+  "cluster_log_conf": {
+    "volumes": {
+      "destination": "/Volumes/tick_data_lakehouse/pyspark_bronze/compute_logs"
+    }
+  }
 }

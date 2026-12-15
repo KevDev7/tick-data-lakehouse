@@ -1,12 +1,16 @@
 # Pipeline performance comparison
 
-**Decision pending.** V1 supplies accepted business results. V2 supplies the first classic PySpark development measurements. V3–V5 have no runs yet. No controlled speedup, cost reduction or SLA result has been established.
+**Decision pending.** V1 supplies accepted business results. The [revised V2 benchmark](v2_benchmark.md) supplies one Silver and Gold overwrite observation from saved Bronze. V3–V5 have no runs yet. No controlled speedup, cost reduction or SLA result has been established.
 
-Start with the [V2 baseline report](v2_baseline_results.md) for the individual operations, input revisions, Delta versions and correctness totals. The [benchmark specification](project_specifications.md#phase-12--benchmark-and-optimize) defines the experiment. A dash below means unmeasured or inapplicable. Report a measured zero explicitly.
+See the [historical V2 development report](v2_baseline_results.md) for the individual operations, input revisions, Delta versions and correctness totals. The [benchmark specification](project_specifications.md#phase-12--benchmark-and-optimize) defines the experiment. A dash below means unmeasured or inapplicable. Report a measured zero explicitly.
 
 ## What has been measured
 
-### Classic notebooks · November 30, 2026
+### Revised baseline · November 30, 2026
+
+[Silver through Gold](v2_benchmark.md) passed with 1,251.352 seconds of wall time, including handoffs, and 1,062.46 seconds of timed operations. The [124 measured stages](v2_benchmark_stages.csv) recorded 73.277 GB shuffle read and 7.886 GB disk spill. Use this workload and the same timing boundaries for V3. Billing is pending.
+
+### Historical classic notebooks · November 30, 2026
 
 Elapsed seconds including the checks timed within each stage. The V2 column combines separate development executions. Keep it as a historical reference when controlled results become available.
 
@@ -59,10 +63,10 @@ Use the [measurement checklist](classic_measurement.md) before starting a timed 
 
 1. **Compute.** With the cluster stopped, edit the Spark config on `tick-data-pyspark-v2`. Keep only `spark.sql.shuffle.partitions 200`. Leave environment variables empty. Preserve Photon, runtime, fixed nodes and termination settings in the [revised JSON](v2_compute.json). Verify the saved configuration before starting. The [old JSON](v2_compute_original.json) reproduces the earlier development settings.
 2. **Engine.** Preserve Catalyst, [AQE](https://docs.databricks.com/aws/en/optimizations/aqe), skew handling, partition coalescing, automatic broadcast selection and [stateless streaming defaults](https://docs.databricks.com/aws/en/structured-streaming/stateless-streaming). AQE may reduce the initial partition count. Keep [CBO](https://docs.databricks.com/aws/en/optimizations/cbo) enabled and record statistics availability. Avoid blanket statistics scans. Leave optimized writes and auto compaction at runtime defaults and record overrides.
-3. **Storage.** Before controlled runs, obtain separate approval to disable inherited [Predictive Optimization](https://docs.databricks.com/aws/en/optimizations/predictive-optimization) only in the three classic schemas and [automatic liquid clustering](https://docs.databricks.com/aws/en/tables/automatic-liquid-clustering) on the affected classic tables. Verify effective settings, including on newly created tables. A cluster edit alone leaves these settings in place. Removing clustering keys leaves existing files in their current layout. Capture Delta versions, keys, file counts and sizes before each comparison. Use identical snapshots for paired stage tests. Run layout-changing experiments last or isolate them. Never attribute a layout change to a code change.
-4. **Next measurement.** After approval, check the settings printed by `00_configuration` and verify unavailable values separately. Investigate disabled AQE or broadcast overrides before timing. Use existing November 30 Bronze, then run notebooks 02 through 05 in order. Compare identical overwrite workloads. Preserve Bronze checkpoints and keep any future shuffle `auto` trial local to batch sessions. Capture the initial range plan and final adaptive plan in Spark UI, including bin expansion, shuffle, spill, task durations and output checks. The existing one-second hint uses 1,000,000,000 nanoseconds. An initial explain alone cannot establish the executed strategy.
+3. **Storage.** The approved setup disabled inherited [Predictive Optimization](https://docs.databricks.com/aws/en/optimizations/predictive-optimization) in the three classic schemas and [automatic liquid clustering](https://docs.databricks.com/aws/en/tables/automatic-liquid-clustering) on the affected classic tables. Verify effective settings, including on newly created tables. A cluster edit alone leaves these settings in place. Removing clustering keys leaves existing files in their current layout. Capture Delta versions, keys, file counts and sizes before each comparison. Use identical snapshots for paired stage tests. Run layout-changing experiments last or isolate them. Never attribute a layout change to a code change.
+4. **Measurement procedure.** After approval, check the settings printed by `00_configuration` and verify unavailable values separately. Investigate disabled AQE or broadcast overrides before timing. Use existing November 30 Bronze, then run notebooks 02 through 05 in order. Compare identical overwrite workloads. Preserve Bronze checkpoints and keep any future shuffle `auto` trial local to batch sessions. Capture the initial range plan and final adaptive plan in Spark UI, including bin expansion, shuffle, spill, task durations and output checks. The existing one-second hint uses 1,000,000,000 nanoseconds. An initial explain alone cannot establish the executed strategy.
 
-The first V2 runs predate the readability changes in `a31c093` and the revised settings. Use them for diagnosis only. Establish a new V2 measurement before claiming a V3 improvement. Skip optional variants without a measurable hypothesis, particularly when two settings control the same parameter.
+The first V2 runs predate the readability changes in `a31c093` and the revised settings. Use them for diagnosis only. Use the revised baseline for future comparisons and disclose the limits of a single observation. Skip optional variants without a measurable hypothesis, particularly when two settings control the same parameter.
 
 ### Results to fill after matched runs
 

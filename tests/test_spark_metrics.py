@@ -56,8 +56,12 @@ class EventTests(unittest.TestCase):
             "eventlog.gz": gzip.compress(json.dumps(event).encode()),
             "eventlog": json.dumps(task(1, 5)).encode(),
         }
+
+        class Download(io.BytesIO):
+            mode = None  # Databricks SDK streams expose no usable gzip mode.
+
         files = SimpleNamespace(
-            download=lambda path: SimpleNamespace(contents=io.BytesIO(data[path]))
+            download=lambda path: SimpleNamespace(contents=Download(data[path]))
         )
         parts = [SimpleNamespace(name=name, path=name) for name in data]
         report = summarize(read_events(files, parts))
