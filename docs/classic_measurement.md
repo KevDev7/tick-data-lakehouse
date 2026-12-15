@@ -2,6 +2,10 @@
 
 **Scope.** Time Silver through Gold from existing Bronze, including the normal input and output checks. Use a single session, two fixed workers and the [baseline controls](performance_comparison.md#classic-baseline-controls). Keep the same monitoring across variants. Do not count the old Bronze load, start a replay, change checkpoints or include interactive pauses in the sum of notebook timers.
 
+## Compare equivalent work
+
+The original V2 run included detailed acceptance checks in the notebook timers. The simplified notebooks keep routine checks with the transformations. Measure [Silver acceptance](../tests/notebooks/silver_acceptance.ipynb) and [Gold acceptance](../tests/notebooks/gold_acceptance.ipynb) separately, before another variant overwrites the outputs. Record their time and cost. Use identical checks across variants. Compare transformation times separately and never attribute a shorter validation phase to Spark tuning. Preserve the original measurements as historical evidence.
+
 ## Before starting
 
 - The December 15 metadata check confirmed both automatic clustering and effective Predictive Optimization were off for the ten PySpark tables. The previous layout can persist. Record fresh input versions and check for intervening maintenance.
@@ -11,7 +15,7 @@
 ## During the run
 
 1. Start with `00_configuration`. Review AQE, broadcast, CBO, skew, coalescing and 200 initial partitions. Check hidden values separately. Stop on an unexpected override.
-2. Use the November 30 default. Run All once in each notebook, sequentially, from 02 through 05. Skip both 01 notebooks. Stop on failures. Preserve the failed attempt before considering a retry.
+2. Use the November 30 default. Run All once in each notebook, sequentially, from 02 through 05. Skip Bronze and the fixture notebook. Stop on failures. Preserve the failed attempt before considering a retry.
 3. While 02 runs, check the log delivery path. Databricks normally delivers about every five minutes. If delivery is missing after 02, preserve Spark UI evidence and investigate before 03. Avoid idle paid waiting.
 4. Keep notebook outputs until collected. Record the first start and last finish in UTC, notebook timers, Delta versions, counts, eligibility, reconciliations and any pauses. Before restarting compute, inspect **Spark UI → SQL / DataFrame** for the executed range join, final adaptive plan, operator rows and bin expansion. In **Stages**, preserve the longest stage's task distribution, shuffle and spill for comparison with the reader. Record CPU and memory from **Metrics**. The [Spark UI changes on restart](https://docs.databricks.com/aws/en/compute/clusters-manage#view-compute-information-in-the-spark-ui).
 5. Terminate promptly when done. Avoid restarting solely to retrieve metrics.

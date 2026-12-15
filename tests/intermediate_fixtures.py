@@ -6,7 +6,6 @@ from decimal import Decimal as D
 from math import isclose
 from pathlib import Path
 
-from databricks.connect import DatabricksSession
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sdp"))
 from silver.intermediate import BIN_NS, quote_intervals, trades_with_quotes
@@ -207,6 +206,8 @@ def check(spark):
 
 
 if __name__ == "__main__":
+    from databricks.connect import DatabricksSession
+
     session = (
         DatabricksSession.builder.serverless()
         .profile("tick-data-lakehouse")

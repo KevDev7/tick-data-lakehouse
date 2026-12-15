@@ -4,7 +4,6 @@ from datetime import date
 from math import isclose
 
 from silver_fixtures import (
-    DatabricksSession,
     frame,
     trade,
     quote,
@@ -82,6 +81,8 @@ def check(spark):
 
 
 if __name__ == "__main__":
+    from databricks.connect import DatabricksSession
+
     s = (
         DatabricksSession.builder.serverless()
         .profile("tick-data-lakehouse")

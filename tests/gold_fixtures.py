@@ -8,7 +8,6 @@ from math import isclose, log
 from pathlib import Path
 from statistics import stdev
 
-from databricks.connect import DatabricksSession
 from pyspark.sql import functions as F
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sdp"))
@@ -261,6 +260,8 @@ def test_comparisons(spark, market):
 
 
 if __name__ == "__main__":
+    from databricks.connect import DatabricksSession
+
     session = (
         DatabricksSession.builder.serverless()
         .profile("tick-data-lakehouse")

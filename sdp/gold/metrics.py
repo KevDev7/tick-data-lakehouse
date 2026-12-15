@@ -213,26 +213,31 @@ def comparisons(events, market):
     )
     counts = market.select(*KEY).join(totals, KEY, "left").fillna(0)
     counts = counts.withColumn("unmatched_trade_count", c(eligible) - c(matched))
-    return counts.withColumns(
-        {
-            "match_rate_pct": ratio(matched, eligible, 100),
-            "unmatched_rate_pct": ratio("unmatched_trade_count", eligible, 100),
-            **{
-                label + "_pct": ratio(label + "_count", matched, 100)
-                for label in CLASSES
-            },
-            **{
-                "avg_" + name: ratio(name + "_sum", matched)
-                if name.endswith("_bps")
-                else price_ratio(name + "_sum", matched, 7)
-                for name in sums
-            },
-        }
-    )
+    measures = {
+        "match_rate_pct": ratio(matched, eligible, 100),
+        "unmatched_rate_pct": ratio("unmatched_trade_count", eligible, 100),
+    }
+    for label in CLASSES:
+        measures[label + "_pct"] = ratio(label + "_count", matched, 100)
+    for name in sums:
+        total = name + "_sum"
+        if name.endswith("_bps"):
+            measures["avg_" + name] = ratio(total, matched)
+        else:
+            measures["avg_" + name] = price_ratio(total, matched, 7)
+    return counts.withColumns(measures)
+
+
+def band_order():
+    """Map each spread label to its one-based position on the dashboard."""
+    pairs = []
+    for position, label in enumerate(BANDS, 1):
+        pairs.extend([F.lit(label), F.lit(position)])
+    return F.create_map(*pairs)
 
 
 def spread_ranges(events):
-    ordering = F.create_map(*[F.lit(x) for i, b in enumerate(BANDS, 1) for x in (b, i)])
+    ordering = band_order()
     totals = (
         events.where(c("is_matched"))
         .groupBy(*KEY, "spread_range")

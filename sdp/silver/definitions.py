@@ -17,7 +17,10 @@ from silver.intermediate import quote_intervals, trades_with_quotes  # noqa: E40
 from silver.staging import stage_quotes, stage_trades  # noqa: E402
 
 
-def approved(feed):
+SILVER = "tick_data_lakehouse.sdp_silver."
+
+
+def staging_inputs(feed):
     rows = spark.read.table("tick_data_lakehouse.sdp_bronze." + feed)
     # Exact revision admission lives in Bronze and the pre/post manifest audit.
     # Keep the Silver plan independent of the growing list of file literals.
@@ -29,42 +32,37 @@ def approved(feed):
     matches = (F.col("source_file_path") == path) & F.col("source_file_version").rlike(
         "^[0-9a-f]{64}$"
     )
-    return rows.withColumn(
+    approved = rows.withColumn(
         "source_file_version",
         F.when(matches, F.col("source_file_version")).otherwise(
             F.raise_error("Invalid Bronze lineage: " + feed)
         ),
     )
+    # November 30 passed the independent event-key audit before admission.
+    repeated = collisions(approved.where(F.col("trading_date") != DATE), feed)
+    return approved, repeated
 
 
-@dp.materialized_view(name="tick_data_lakehouse.sdp_silver.stg_trades")
+@dp.materialized_view(name=SILVER + "stg_trades")
 def stg_trades():
-    rows = approved("trades")
-    # November 30 was independently audited. Check new keys before eligibility.
-    repeated = collisions(rows.where(F.col("trading_date") != DATE), "trades")
-    return stage_trades(rows, repeated_keys=repeated)
+    rows, repeated = staging_inputs("trades")
+    return stage_trades(rows, repeated)
 
 
-@dp.materialized_view(name="tick_data_lakehouse.sdp_silver.stg_quotes")
+@dp.materialized_view(name=SILVER + "stg_quotes")
 def stg_quotes():
-    rows = approved("quotes")
-    # November 30 was independently audited. Check new keys before eligibility.
-    repeated = collisions(rows.where(F.col("trading_date") != DATE), "quotes")
-    return stage_quotes(rows, repeated_keys=repeated)
+    rows, repeated = staging_inputs("quotes")
+    return stage_quotes(rows, repeated)
 
 
-@dp.materialized_view(name="tick_data_lakehouse.sdp_silver.int_quote_intervals")
+@dp.materialized_view(name=SILVER + "int_quote_intervals")
 def int_quote_intervals():
-    return quote_intervals(
-        spark.read.table("tick_data_lakehouse.sdp_silver.stg_quotes").where(
-            "NOT is_duplicate"
-        )
-    )
+    quotes = spark.read.table(SILVER + "stg_quotes")
+    return quote_intervals(quotes.where("NOT is_duplicate"))
 
 
-@dp.materialized_view(name="tick_data_lakehouse.sdp_silver.int_trades_with_quotes")
+@dp.materialized_view(name=SILVER + "int_trades_with_quotes")
 def int_trades_with_quotes():
-    return trades_with_quotes(
-        spark.read.table("tick_data_lakehouse.sdp_silver.stg_trades"),
-        spark.read.table("tick_data_lakehouse.sdp_silver.int_quote_intervals"),
-    )
+    trades = spark.read.table(SILVER + "stg_trades")
+    intervals = spark.read.table(SILVER + "int_quote_intervals")
+    return trades_with_quotes(trades, intervals)

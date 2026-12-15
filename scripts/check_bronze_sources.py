@@ -12,34 +12,30 @@ from urllib.parse import urlsplit
 sdp_path = str(Path(__file__).resolve().parents[1] / "sdp")
 if sdp_path not in sys.path:
     sys.path.insert(0, sdp_path)
-from bronze.source_manifest import SOURCES, fingerprint
+from bronze.source_manifest import SOURCES, source_for
 
 
 def verify(feed, head, day):
-    objects, versions = SOURCES[day]
-    expected = objects[feed]
+    expected = source_for(day, feed)
     modified = head["LastModified"]
-    if isinstance(modified, str):  # AWS CLI returns text, boto3 returns a datetime.
+    if isinstance(modified, str):
         modified = datetime.fromisoformat(modified)
     observed = {
-        "path": expected["path"],
         "modified_utc": modified.astimezone(timezone.utc).isoformat(),
         "bytes": head["ContentLength"],
         "etag": head["ETag"].strip('"'),
         "checksum_type": head["ChecksumType"],
         "crc32": head["ChecksumCRC32"],
     }
-    version = fingerprint(observed)
-    if observed != expected or version != versions[feed]:
-        raise ValueError(f"{feed} differs from approved revision")
-    return version
+    if any(value != expected[key] for key, value in observed.items()):
+        raise ValueError(f"{feed} differs from approved revision for {day}")
+    return expected["version"]
 
 
 def verify_pair(s3, day):
     """Check both approved revisions, including on a no-op replay."""
-    objects, _ = SOURCES[day]
     for feed in ("trades", "quotes"):
-        uri = urlsplit(objects[feed]["path"])
+        uri = urlsplit(source_for(day, feed)["path"])
         head = s3.head_object(
             Bucket=uri.netloc, Key=uri.path.lstrip("/"), ChecksumMode="ENABLED"
         )
@@ -56,9 +52,8 @@ def main():
     args = parser.parse_args()
     days = [args.trading_date] if args.trading_date else sorted(SOURCES)
     for day in days:
-        objects, _ = SOURCES[day]
-        for feed, obj in objects.items():
-            uri = urlsplit(obj["path"])
+        for feed in SOURCES[day]:
+            uri = urlsplit(source_for(day, feed)["path"])
             raw = subprocess.check_output(
                 [
                     "aws",

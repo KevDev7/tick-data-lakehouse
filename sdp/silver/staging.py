@@ -94,6 +94,11 @@ def reconcile(df):
         .where("_n > 1 OR _first.correction <> 0 OR _first.correction IS NULL")
     )
     joined = df.join(families, FAMILY, "left")
+    return joined.withColumn("correction_status", correction_status())
+
+
+def correction_status():
+    """Classify a report from the earliest and latest members of its family."""
     a, b = c("_first"), c("_last")
     pair = (
         (c("_n") == 2)
@@ -116,27 +121,20 @@ def reconcile(df):
             pair & (a.correction == first) & (b.correction == last),
             F.when(c("correction") == first, start).otherwise(end),
         )
-    return joined.withColumn("correction_status", status.otherwise("unresolved"))
+    return status.otherwise("unresolved")
+
+
+def has_any(conditions, codes):
+    """A missing code list has no matches."""
+    allowed = F.array(*[F.lit(code) for code in codes])
+    return F.coalesce(F.arrays_overlap(conditions, allowed), F.lit(False))
 
 
 def stage_trades(rows, repeated_keys=None):
     df = reconcile(typed(rows, "trades", repeated_keys))
     cond = F.coalesce(c("conditions"), F.array().cast("array<int>"))
-
-    def has(*values):
-        return F.coalesce(F.arrays_overlap(cond, F.array(*[F.lit(v) for v in values])), F.lit(False))
-
-    def group(treatment):
-        return has(*[v for v, (_, _, mode) in R.TRADES.items() if mode == treatment])
-
     known = F.forall(cond, lambda x: x.isNotNull() & x.isin(*R.TRADES))
-    comparable = F.forall(
-        cond,
-        lambda x: (
-            x.isNotNull() & x.isin(*[v for v, (_, _, mode) in R.TRADES.items() if mode == "comparison"])
-        ),
-    )
-    official = has(*[v for v, (_, volume, _) in R.TRADES.items() if not volume])
+    comparable = F.forall(cond, lambda x: x.isNotNull() & x.isin(*R.COMPARISON_CODES))
     valid = (
         c("ticker").isNotNull()
         & (F.trim("ticker") != "")
@@ -151,10 +149,10 @@ def stage_trades(rows, repeated_keys=None):
             reason(c("size") <= 0, "nonpositive_size"),
             reason(c("trading_session") != "regular", "outside_session"),
             reason(~known, "unknown_trade_condition"),
-            reason(official, "official_price"),
-            reason(group("extended"), "extended_report"),
-            reason(group("closing"), "closing_print"),
-            reason(has(17) & has(18), "conflicting_auction"),
+            reason(has_any(cond, R.OFFICIAL_CODES), "official_price"),
+            reason(has_any(cond, R.EXTENDED_CODES), "extended_report"),
+            reason(has_any(cond, R.CLOSING_CODES), "closing_print"),
+            reason(has_any(cond, [17]) & has_any(cond, [18]), "conflicting_auction"),
             F.when(~status.isin("ordinary", "corrected"), status),
         )
     )

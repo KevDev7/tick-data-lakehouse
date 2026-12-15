@@ -6,7 +6,6 @@ from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
-from databricks.connect import DatabricksSession
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sdp"))
 from bronze.bronze_reader import COLUMNS
@@ -239,6 +238,8 @@ def observed_combinations(spark):
 
 
 if __name__ == "__main__":
+    from databricks.connect import DatabricksSession
+
     spark = DatabricksSession.builder.serverless().profile("tick-data-lakehouse").getOrCreate()
     try:
         trades(spark)

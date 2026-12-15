@@ -36,6 +36,12 @@ TRADES = {
     53: ("qualified contingent", True, "activity"),
 }
 
+# Derive both implementations' eligibility lists from the same reference.
+COMPARISON_CODES = [code for code, (_, _, mode) in TRADES.items() if mode == "comparison"]
+EXTENDED_CODES = [code for code, (_, _, mode) in TRADES.items() if mode == "extended"]
+CLOSING_CODES = [code for code, (_, _, mode) in TRADES.items() if mode == "closing"]
+OFFICIAL_CODES = [code for code, (_, updates_volume, _) in TRADES.items() if not updates_volume]
+
 CORRECTION_VERSION = "2026-12-13.1"
 # Ordinary code 0 must stand alone. Values are statuses in SIP order.
 PAIRS = {
