@@ -34,16 +34,16 @@ Keep credentials in the ignored local `.env` only. Leave `.env.example` blank fo
 
 ## Benchmark plan
 
-Use the saved V1 results as the reference. In V2 the project owner will write traditional PySpark notebooks on classic Databricks compute with step-by-step guidance. Check output equivalence on common dates before comparing runs.
+Use the saved V1 results as the reference. The project owner runs the V2 PySpark notebooks on classic Databricks compute. Check output equivalence on common dates before comparing runs.
 
 | Version | Configuration | Repository folder | Purpose |
 | --- | --- | --- | --- |
 | V1 | SDP + Serverless | `sdp/` | Preserve the managed reference |
 | V2 | Traditional PySpark baseline | `pyspark/v2_baseline/` | Measure baseline performance and cost |
 | V3 | Manual optimization | `pyspark/v3_manual/` | Address measured V2 bottlenecks |
-| V4 | Automatic optimization | `pyspark/v4_automatic/` | Evaluate automatic features against V2 without V3 changes |
-| V5 | Combined manual and automatic optimization | `pyspark/v5_combined/` | Measure interaction between V3 changes and V4 features |
+| V4 | Automatic optimization | `pyspark/v4_automatic/` | Test an additional managed feature if measurements justify it |
+| V5 | Combined manual and automatic optimization | `pyspark/v5_combined/` | Test the same feature with V3 if the interaction matters |
 
-Only V2 has a classic notebook folder today. When each phase begins, copy the relevant notebooks from V2 for V3 and V4, then from V3 for V5. Apply the same automatic settings in V4 and V5.
+Only V2 has a classic notebook folder today. Keep Photon, Catalyst, AQE, automatic broadcast selection and cost-based optimization across all classic versions. Start V3 from V2. Create V4 from V2 and V5 from V3 only for justified experiments. See the [benchmark controls](docs/performance_comparison.md#classic-baseline-controls).
 
 Measure ingestion separately because gzip can limit parallel reads. Use two fixed workers for full-scale comparisons. Keep daily loads and backfills separate. Record elapsed time, task duration distribution, shuffle, spill, utilization, cost per run, deadline compliance and dashboard latency where available.

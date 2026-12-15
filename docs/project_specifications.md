@@ -48,23 +48,23 @@ s3://tick-data-lakehouse-source-645968351825-us-east-1/us_stocks_sip/
   quotes_v1/2026/11/2026-11-30.csv.gz
 ```
 
-### Five planned pipeline configurations
+### Pipeline configurations and optional experiments
 
-Benchmark **five versions** across **two implementations**. V1 remains the accepted reference. V2–V5 share the classic PySpark schemas and business definitions. Compare notebook folders side by side on `main` without switching Git branches.
+Plan for up to five versions across two implementations. V1 remains the accepted reference. V2–V5 share the classic PySpark schemas and business definitions. Compare notebook folders side by side on `main` without switching Git branches.
 
 | Version | Configuration | Repository folder | Purpose |
 | --- | --- | --- | --- |
 | V1 | SDP + Serverless | `sdp/` | Preserve the managed reference |
 | V2 | Traditional PySpark baseline | `pyspark/v2_baseline/` | Measure baseline performance and cost |
 | V3 | Manual optimization | `pyspark/v3_manual/` | Address measured V2 bottlenecks |
-| V4 | Automatic optimization | `pyspark/v4_automatic/` | Evaluate automatic features against V2 without V3 changes |
-| V5 | Combined manual and automatic optimization | `pyspark/v5_combined/` | Measure interaction between V3 changes and V4 features |
+| V4 | Automatic optimization | `pyspark/v4_automatic/` | Test an additional managed feature if measurements justify it |
+| V5 | Combined manual and automatic optimization | `pyspark/v5_combined/` | Test the same feature with V3 if the interaction matters |
 
-Only V2 has a classic notebook folder today. When each phase begins, copy the relevant notebooks from V2 for V3 and V4, then from V3 for V5. Apply the same automatic settings in V4 and V5.
+Only V2 has a classic notebook folder today. Keep Photon, Catalyst, AQE, automatic broadcast selection and cost-based optimization across all classic versions. Start V3 from V2. Create V4 from V2 and V5 from V3 only for justified experiments. See the [benchmark controls](performance_comparison.md#classic-baseline-controls).
 
 #### Classic notebooks and shared outputs
 
-- Each folder owns its `00_configuration.ipynb`. Use [V2 configuration](../pyspark/v2_baseline/00_configuration.ipynb) with [V2 compute settings](v2_compute.json). When creating another version, set its own `PIPELINE_VARIANT` (`v2` through `v5`) and verify the effective compute settings before running. Keep Photon on throughout. Use fixed shuffle sizing for V2 and V3, with 200 as the baseline. Reserve AQE, automatic broadcast joins, skew handling, coalescing and automatic shuffle sizing for V4 and V5. Tune V3 only against measured bottlenecks.
+- Each folder owns its `00_configuration.ipynb`. Use [V2 configuration](../pyspark/v2_baseline/00_configuration.ipynb) with [V2 compute settings](v2_compute.json). When creating another version, set its own `PIPELINE_VARIANT` (`v2` through `v5`) and verify the effective compute settings before running. Start V2 with 200 shuffle partitions and allow adaptive coalescing and skew handling. Keep the one-second range join. Tune V3 only against measured bottlenecks. Restrict initial Auto-Optimized Shuffle experiments to batch workloads.
 - V2–V5 share one set of ten tables in `pyspark_bronze`, `pyspark_silver` and `pyspark_gold`, for example `tick_data_lakehouse.pyspark_silver.stg_trades`. Keep V1 in its separate SDP schemas. Record the variant in run notes, never in the destination or checkpoint name.
 - Use `/Volumes/tick_data_lakehouse/pyspark_bronze/checkpoints/<feed>/<trading_date>` across classic variants. Run one writer at a time. Reuse accepted Bronze data when switching variants. Never reset a checkpoint to benchmark ingestion. Before changing streaming settings, check compatibility with the existing checkpoint.
 - Select one approved manifest date with the optional `trading_date` task parameter (default November 30, 2026). For each feed, allow a first load when the selected date has neither rows nor a checkpoint, even if other dates exist. Replay requires rows for that date and a committed checkpoint. Investigate mismatches before writing. This presence check cannot detect partial deletion.
@@ -560,7 +560,7 @@ Automate dependencies, input readiness, validation, retries, recovery, backfills
 
 ### Phase 11 — Classic PySpark implementation
 
-The [V2 compute configuration](v2_compute.json) captures the Databricks UI selections from December 14, 2026 for the two-worker baseline. Leave environment variables empty. Before benchmarking, record the resolved runtime build, access mode and effective Spark settings alongside the run results. This snapshot documents the requested settings only.
+The [revised V2 compute configuration](v2_compute.json) supersedes the [December 14 development settings](v2_compute_original.json) for future comparisons. Reuse November 30 Bronze for the next approved Silver and Gold measurement. Preserve both checkpoints. Confirm Predictive Optimization and automatic liquid clustering are off for controlled classic runs and document any existing physical layout. Leave environment variables empty. Before benchmarking, record the resolved runtime build, access mode and effective Spark settings alongside the run results. This snapshot documents the requested settings only.
 
 The owner runs the notebooks and develops subsequent stages with step-by-step guidance. Begin with one trading date when ready. Each processing notebook must initialize its own dependencies and run from a fresh session with Run All. Read materialized upstream tables and fail on invalid inputs. For future Jobs, use task dependencies and a single concurrent run. Keep fixtures, profiling and benchmarking outside the daily path. Review each transformation and execution plan together, then inspect Spark UI stages, tasks, shuffle, spill and costs before tuning. Compute provisioning and execution require separate direction.
 
@@ -585,7 +585,7 @@ For optimization comparisons, keep worker count and input revisions fixed. Docum
 - Include driver, workers, Databricks usage, infrastructure, startup, retries and failed attempts in attributable cost per successful run. Avoid double counting costs included in managed pricing.
 - Tune a measured bottleneck. Test changes such as materialization, partitioning or join strategy individually against a correct baseline. Recheck equivalent output after each change.
 
-**Accept when** all five configurations produce equivalent business outputs and the results distinguish manual, automatic and combined effects on runtime and cost. Identify the lowest-cost tested configuration that reliably meets the provisional SLA with adequate headroom, or explicitly document that none did. Report runtime variation, deadline attainment, cost, evidence for each optimization and limits of the sample, including the four accepted V1 sessions. No worker count or performance outcome is predetermined.
+**Accept when** all tested configurations produce equivalent business outputs and the results isolate the runtime and cost effects of the changes tested. Document why any optional comparisons were skipped. Identify the lowest-cost tested configuration that reliably meets the provisional SLA with adequate headroom, or explicitly document that none did. Report runtime variation, deadline attainment, cost, evidence for each optimization and limits of the sample, including the four accepted V1 sessions. No worker count or performance outcome is predetermined.
 
 ## 8. References
 

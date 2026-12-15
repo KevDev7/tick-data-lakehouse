@@ -95,7 +95,7 @@ Use the preceding trading date from the calendar. If its data is absent, leave t
 
 ## What to check before comparing runtimes
 
-Verify Gold key uniqueness, trading totals, duration-weighted metrics, matching counts, null behavior and correction outcomes across both implementations and all five configurations. Compare decimal results at the agreed precision and floating-point outputs within documented tolerances. See the [full phase checks](../project_specifications.md#7-development-and-acceptance).
+Verify Gold key uniqueness, trading totals, duration-weighted metrics, matching counts, null behavior and correction outcomes across both implementations and all tested configurations. Compare decimal results at the agreed precision and floating-point outputs within documented tolerances. See the [full phase checks](../project_specifications.md#7-development-and-acceptance).
 
 ---
 

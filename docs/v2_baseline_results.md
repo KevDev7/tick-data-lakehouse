@@ -1,4 +1,6 @@
-# V2 baseline results
+# V2 development results
+
+**Historical measurements.** These runs used the original settings with AQE disabled. The [revised baseline](performance_comparison.md#classic-baseline-controls) has no measured run yet.
 
 **November 30, 2026 trading session · classic PySpark · two workers · Photon**
 
@@ -44,7 +46,7 @@ The row counts below describe the selected trading date. The Delta versions are 
 
 ## Reproduction context
 
-- [Compute configuration](v2_compute.json) and cluster metadata agreed on `tick-data-pyspark-v2`, one on-demand `m5d.xlarge` driver, two fixed on-demand `m5d.2xlarge` workers, Photon, `18.x-scala2.13` and 10-minute auto-termination. The API reported `USER_ISOLATION` for the automatic access mode. The exact runtime build and effective session overrides were not captured.
+- [Original compute configuration](v2_compute_original.json) and cluster metadata agreed on `tick-data-pyspark-v2`, one on-demand `m5d.xlarge` driver, two fixed on-demand `m5d.2xlarge` workers, Photon, `18.x-scala2.13` and 10-minute auto-termination. The API reported `USER_ISOLATION` for the automatic access mode. The exact runtime build and effective session overrides were not captured.
 - Configured baseline settings disabled the Databricks and Spark adaptive optimizers, adaptive skew handling, adaptive partition coalescing and stateless streaming AQE. The automatic broadcast threshold was −1 and shuffle partitions were fixed at 200. No deliberate caching, repartitioning or manual skew mitigation was introduced.
 - The [source manifest](../sdp/bronze/source_manifest.py) identified two compressed CSV objects. Live metadata fingerprints agreed before and after ingestion. Auto Loader processed trades then quotes with AvailableNow and separate feed/date checkpoints. Silver and Gold used date-scoped Delta writes. These were first builds. Replacing an existing date can have different write costs.
 - Evidence comes from saved notebook outputs, including the archived initial Bronze run and corrected validation. The initial run ID was `13d21461-7b66-46ce-8957-9a362a11ec35`. The replay ID was `7dd7840c-4af9-4f94-bb0e-f268ca3d9dfc`. Git stores source cells without their execution outputs.
@@ -74,3 +76,9 @@ These checks support agreement on the measured populations. V2 did not repeat V1
 2. **The temporal join was bounded in the plan.** The saved EXPLAIN showed a Photon shuffled hash left outer join on ticker, date and bin, 200 shuffle partitions, one-second bins of 1,000,000,000 ns and exact BIGINT start-inclusive, end-exclusive comparisons. Interval arithmetic projected 804,290,982 logical bin memberships, about 1.63× the interval count. Actual generated rows and spill require the executed Spark UI profile.
 3. **Some Silver versions changed between consumers.** The table above records the observations. Inspect Delta history and layout before benchmarking. The causes and physical effects remain unknown. Preserve a common input snapshot for each stage comparison.
 4. **Resource and billing evidence is incomplete.** V2 read/write bytes, shuffle, disk spill, task time, task skew, utilization, actual DBUs, Databricks charges and AWS charges were not present in the saved outputs. Treat these as unknown. Keep V1's serverless measurements separate.
+
+## December 15 follow-up
+
+- Unity Catalog reported inherited Predictive Optimization enabled on all ten classic tables. All ten reported `clusterByAuto=true`. Only `pyspark_silver.stg_quotes` listed a key (`sip_timestamp`). These are current metadata observations. They do not establish when files were rewritten or why a version advanced.
+- Seven cluster event pairs from December 14–15 totaled 234.58 minutes between RUNNING and TERMINATING. This includes development and idle time and excludes startup. It cannot establish billable usage or per-stage task time. No cluster log delivery was configured. SQL query history did not provide the notebook stage metrics.
+- AWS Cost Explorer denied the cluster-tagged cost request. Reconcile actual charges separately from list prices. Before attributing Silver changes, review Delta history for the three affected tables and correlate operation timestamps with predictive maintenance history. Keep the original notebook observations above intact.

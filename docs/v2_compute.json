@@ -3,12 +3,6 @@
   "cluster_name": "tick-data-pyspark-v2",
   "kind": "CLASSIC_PREVIEW",
   "spark_conf": {
-    "spark.databricks.optimizer.adaptive.enabled": "false",
-    "spark.sql.adaptive.enabled": "false",
-    "spark.sql.adaptive.skewJoin.enabled": "false",
-    "spark.sql.adaptive.coalescePartitions.enabled": "false",
-    "spark.sql.adaptive.streaming.stateless.enabled": "false",
-    "spark.sql.autoBroadcastJoinThreshold": "-1",
     "spark.sql.shuffle.partitions": "200"
   },
   "aws_attributes": {

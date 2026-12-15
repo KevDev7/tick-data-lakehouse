@@ -56,19 +56,19 @@ s3://tick-data-lakehouse-source-645968351825-us-east-1/us_stocks_sip/
   quotes_v1/2026/11/2026-11-30.csv.gz
 ```
 
-## Five planned pipeline configurations
+## Pipeline configurations and optional experiments
 
-Benchmark **five versions** across **two implementations**. V1 remains the accepted reference. V2–V5 share the classic PySpark schemas and business definitions. Compare notebook folders side by side on `main` without switching Git branches.
+Plan for up to five versions across two implementations. V1 remains the accepted reference. V2–V5 share the classic PySpark schemas and business definitions. Compare notebook folders side by side on `main` without switching Git branches.
 
 | Version | Configuration | Repository folder | Purpose |
 | --- | --- | --- | --- |
 | V1 | SDP + Serverless | `sdp/` | Preserve the managed reference |
 | V2 | Traditional PySpark baseline | `pyspark/v2_baseline/` | Measure baseline performance and cost |
 | V3 | Manual optimization | `pyspark/v3_manual/` | Address measured V2 bottlenecks |
-| V4 | Automatic optimization | `pyspark/v4_automatic/` | Evaluate automatic features against V2 without V3 changes |
-| V5 | Combined manual and automatic optimization | `pyspark/v5_combined/` | Measure interaction between V3 changes and V4 features |
+| V4 | Automatic optimization | `pyspark/v4_automatic/` | Test an additional managed feature if measurements justify it |
+| V5 | Combined manual and automatic optimization | `pyspark/v5_combined/` | Test the same feature with V3 if the interaction matters |
 
-Only V2 has a classic notebook folder today. When each phase begins, copy the relevant notebooks from V2 for V3 and V4, then from V3 for V5. Apply the same automatic settings in V4 and V5.
+Only V2 has a classic notebook folder today. Keep Photon, Catalyst, AQE, automatic broadcast selection and cost-based optimization across all classic versions. Start V3 from V2. Create V4 from V2 and V5 from V3 only for justified experiments. See the [benchmark controls](../performance_comparison.md#classic-baseline-controls).
 
 ## Development roadmap
 

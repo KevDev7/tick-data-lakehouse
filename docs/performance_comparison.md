@@ -10,7 +10,7 @@ Start with the [V2 baseline report](v2_baseline_results.md) for the individual o
 
 Elapsed seconds including the checks timed within each stage. The V2 column combines separate development executions. Keep it as a historical reference when controlled results become available.
 
-| Work included | V2 baseline | V3 manual | V4 automatic | V5 combined |
+| Work included | V2 historical (AQE off) | V3 manual | V4 automatic | V5 combined |
 | --- | ---: | ---: | ---: | ---: |
 | Bronze initial load and validation | 3,971.73 | — | — | — |
 | Silver staging | 525.48 | — | — | — |
@@ -48,10 +48,19 @@ Use the same business rules, Photon, two fixed workers, driver, runtime build, d
 
 | Version | Intended change | Comparison |
 | --- | --- | --- |
-| V2 baseline | Fixed 200 shuffle partitions, AQE and automatic broadcast disabled | Establish comparable elapsed time, cost and output checks |
-| V3 manual | Apply a measured manual change with automatic features still disabled | V3 vs V2 isolates manual changes |
-| V4 automatic | Start from V2 and enable the agreed adaptive execution, skew handling, broadcast and automatic shuffle features | V4 vs V2 measures automatic effects. V4 vs V3 compares approaches |
-| V5 combined | Apply the selected manual changes together with automatic features | V5 vs V4 isolates the added manual effect. V5 vs V3 isolates the added automatic effect |
+| V2 baseline | Use standard runtime optimizations with 200 initial shuffle partitions | Establish a new untuned reference |
+| V3 manual | Change one measured bottleneck while retaining the V2 engine defaults | V3 vs V2 measures the manual effect |
+| V4 automatic (optional) | Add a relevant managed feature to V2, such as batch Auto-Optimized Shuffle | Compare with V2 for the feature effect and V3 for the alternative approach |
+| V5 combined (optional) | Apply the same feature to V3 when the changes can coexist | Compare with V4 for the manual effect and V3 for the managed effect |
+
+## Classic baseline controls
+
+1. **Compute.** With the cluster stopped, edit the Spark config on `tick-data-pyspark-v2`. Keep only `spark.sql.shuffle.partitions 200`. Leave environment variables empty. Preserve Photon, runtime, fixed nodes and termination settings in the [revised JSON](v2_compute.json). Verify the saved configuration before starting. The [old JSON](v2_compute_original.json) reproduces the earlier development settings.
+2. **Engine.** Preserve Catalyst, [AQE](https://docs.databricks.com/aws/en/optimizations/aqe), skew handling, partition coalescing, automatic broadcast selection and [stateless streaming defaults](https://docs.databricks.com/aws/en/structured-streaming/stateless-streaming). AQE may reduce the initial partition count. Keep [CBO](https://docs.databricks.com/aws/en/optimizations/cbo) enabled and record statistics availability. Avoid blanket statistics scans. Leave optimized writes and auto compaction at runtime defaults and record overrides.
+3. **Storage.** Before controlled runs, obtain separate approval to disable inherited [Predictive Optimization](https://docs.databricks.com/aws/en/optimizations/predictive-optimization) only in the three classic schemas and [automatic liquid clustering](https://docs.databricks.com/aws/en/tables/automatic-liquid-clustering) on the affected classic tables. Verify effective settings, including on newly created tables. A cluster edit alone leaves these settings in place. Removing clustering keys leaves existing files in their current layout. Capture Delta versions, keys, file counts and sizes before each comparison. Use identical snapshots for paired stage tests. Run layout-changing experiments last or isolate them. Never attribute a layout change to a code change.
+4. **Next measurement.** After approval, check the settings printed by `00_configuration` and verify unavailable values separately. Investigate disabled AQE or broadcast overrides before timing. Use existing November 30 Bronze, then run notebooks 02 through 05 in order. Compare identical overwrite workloads. Preserve Bronze checkpoints and keep any future shuffle `auto` trial local to batch sessions. Capture the initial range plan and final adaptive plan in Spark UI, including bin expansion, shuffle, spill, task durations and output checks. The existing one-second hint uses 1,000,000,000 nanoseconds. An initial explain alone cannot establish the executed strategy.
+
+The first V2 runs predate the readability changes in `a31c093` and the revised settings. Use them for diagnosis only. Establish a new V2 measurement before claiming a V3 improvement. Skip optional variants without a measurable hypothesis, particularly when two settings control the same parameter.
 
 ### Results to fill after matched runs
 
