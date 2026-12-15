@@ -6,6 +6,8 @@
 
 The original V2 run included detailed acceptance checks in the notebook timers. The simplified notebooks keep routine checks with the transformations. Measure [Silver acceptance](../tests/notebooks/silver_acceptance.ipynb) and [Gold acceptance](../tests/notebooks/gold_acceptance.ipynb) separately, before another variant overwrites the outputs. Record their time and cost. Use identical checks across variants. Compare transformation times separately and never attribute a shorter validation phase to Spark tuning. Preserve the original measurements as historical evidence.
 
+Record the audit decision for each feed across V2–V5. The [original V2 run](v2_benchmark.md#correctness-and-delta-snapshots) spent 29.64 seconds on trades and 51.31 seconds on quotes. Reusing those clean audits changes validation work. Do not subtract 80.95 seconds from historical timings or claim that amount as a measured speedup. Compare like-for-like runs or report the audit timings separately.
+
 ## Before starting
 
 - The December 15 metadata check confirmed both automatic clustering and effective Predictive Optimization were off for the ten PySpark tables. The previous layout can persist. Record fresh input versions and check for intervening maintenance.
